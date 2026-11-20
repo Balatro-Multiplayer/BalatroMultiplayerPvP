@@ -1,22 +1,9 @@
--- Playing a tournament match: no joining or leaving lobbies by hand.
---
--- When both players are ready, the server makes the match's PvP lobby (one
--- per match, reused for every game of a series) and sends TOURNAMENT_LOBBY
--- (113) with its code. This file then:
---   * joins that lobby (from the menus), as kind TOURNAMENT -- which plays
---     like a matchmade game (PVP.is_matchmaking): everyone readies, the host
---     starts, and the Draft runs unless the round locks the deck and stake;
---   * for the next game of a series, when the player is already in the
---     lobby, just readies again so the host starts it;
---   * the host applies the round's settings (ruleset, game type, deck);
---   * a ban-and-pick round drafts from the round's own pool (its decks,
---     Cocktails and stakes); the server decides who bans first from the
---     round's ban order (tournament/lobby_draft.ts);
---   * between games the lobby shows the series and its ready-up
---     (PVP.build_tournament_lobby_status, in the matchmade status panel);
---   * when the server closes the lobby after the match, the player lands on
---     the tournament's screen (MPAPI.set_lobby_exit_page), also when it
---     closes during the run.
+-- Playing a tournament match. The server makes one PvP lobby per match,
+-- reused for every game of the series, and sends its code (TOURNAMENT_LOBBY).
+-- The player joins it as kind TOURNAMENT, which plays like a matchmade game;
+-- the round's settings come from metadata.tournament, which only the server
+-- writes. When the server closes the lobby, the player lands on the
+-- tournament screen (MPAPI.set_lobby_exit_page).
 
 PVP.TUI = PVP.TUI or {}
 local TUI = PVP.TUI
@@ -134,12 +121,33 @@ local function single_tile(round)
 	return tiles(keys, stakes, 1)[1]
 end
 
--- The picked tile is a pool Cocktail: play the mix the organiser chose. Every
--- client applies it from the round; returns it so the host also publishes it
--- (the metadata mirror clears a mix the lobby metadata doesn't carry).
+-- The deck and stake a locked round plays (a ban-and-pick pool of one tile
+-- too), as a picked tile: { key, stake, cocktail = its mix }. nil otherwise.
+local function locked_tile(round)
+	local deck = round and type(round.deck) == "table" and round.deck or nil
+	if deck and deck.kind == "locked" then
+		return { key = deck.deck, stake = tonumber(deck.stake) or 1, cocktail = deck.cocktail }
+	end
+	local single = single_tile(round)
+	if single then
+		return { key = single.key, stake = single.stake, cocktail = single.cocktail and deck.cocktails[single.cocktail] }
+	end
+	return nil
+end
+
+-- The picked tile is a Cocktail: play the mix the organiser chose (`cocktail`
+-- is the mix itself, or its place in a ban-and-pick pool). Every client
+-- applies it from the round; returns it so the host also publishes it (the
+-- metadata mirror clears a mix the lobby metadata doesn't carry).
 function PVP.tournament_pick_cocktail(picked, meta)
-	local deck = draft_rule(meta and type(meta.tournament) == "table" and meta.tournament or nil)
-	local recipe = deck and type(picked) == "table" and picked.cocktail and (deck.cocktails or {})[picked.cocktail]
+	if type(picked) ~= "table" then
+		return nil
+	end
+	local recipe = picked.cocktail
+	if type(recipe) ~= "table" then
+		local deck = draft_rule(meta and type(meta.tournament) == "table" and meta.tournament or nil)
+		recipe = deck and (deck.cocktails or {})[recipe]
+	end
 	if type(recipe) == "table" and type(recipe.decks) == "table" then
 		local mix = { name = recipe.name, decks = recipe.decks }
 		PVP.receive_cocktail_recipe(mix)
@@ -148,58 +156,51 @@ function PVP.tournament_pick_cocktail(picked, meta)
 	return nil
 end
 
--- The host stamps the PvP metadata from the round's settings; the metadata
--- mirror then applies it on every client.
+-- The host writes the lobby's metadata from the round: its game type and
+-- ruleset, and a locked round's deck and stake. The server refuses anything
+-- else in a tournament lobby (tournament/lobby_rules.ts).
 local function apply_round(lobby)
 	local round = round_of(lobby)
 	if not round or not lobby.is_host then
 		return
 	end
 	local gamemode_key = round.gameMode or PVP.GamemodeKey.PVP_NEMESIS
-	local def = PVP.PVP_GAMEMODES[gamemode_key] or PVP.PVP_GAMEMODES.pvp_nemesis
 	PVP._pvp_gamemode = gamemode_key
-	PVP.LOBBY.config.gamemode = def.gamemode
-	PVP.LOBBY.config.ruleset = round.ruleset or def.ruleset
-	local deck = type(round.deck) == "table" and round.deck or nil
-	-- A pool of one deck and stake is just that deck and stake.
-	local single = single_tile(round)
-	if single then
-		local recipe = single.cocktail and deck.cocktails[single.cocktail]
-		deck = { kind = "locked", deck = single.key, stake = single.stake, cocktail = recipe }
-	end
-	if deck and deck.kind == "locked" then
-		local center = G.P_CENTERS[deck.deck]
-		PVP.LOBBY.config.back = center and center.name or PVP.LOBBY.config.back
-		PVP.LOBBY.config.stake = tonumber(deck.stake) or 1
-	end
+	-- pvp_lobby_metadata takes the ruleset and game type from the config.
+	PVP.reset_ruleset_to_gamemode_default(gamemode_key, PVP.LobbyAccess.TOURNAMENT)
+	PVP.LOBBY.config.ruleset = round.ruleset or PVP.LOBBY.config.ruleset
 	local meta = PVP.pvp_lobby_metadata(gamemode_key, PVP.LobbyAccess.TOURNAMENT)
-	-- The Cocktail mixes the decks the organiser chose (the same on every
-	-- client: objects/decks/ZZ_cocktail.lua reads cocktail_recipe).
-	if deck and type(deck.cocktail) == "table" and type(deck.cocktail.decks) == "table" then
-		meta.cocktail_recipe = { name = deck.cocktail.name, decks = deck.cocktail.decks }
+	local locked = locked_tile(round)
+	if locked then
+		local center = G.P_CENTERS[locked.key]
+		meta.deck = center and center.name or meta.deck
+		meta.stake = tostring(locked.stake)
+		local mix = type(locked.cocktail) == "table" and type(locked.cocktail.decks) == "table" and locked.cocktail
+		if mix then
+			meta.cocktail_recipe = { name = mix.name, decks = mix.decks }
+		end
 	end
 	lobby:set_metadata(meta)
 end
 
--- run_lifecycle.lua asks this before the Setup: a locked deck and stake mean
--- no Draft.
+-- run_lifecycle.lua asks this before the Setup. A locked round skips the
+-- Draft and plays its deck and stake on every client, read from the round
+-- (only the server writes metadata.tournament), not from the host's metadata.
 function PVP.tournament_setup_plan(plan, meta)
 	local round = meta and type(meta.tournament) == "table" and meta.tournament or nil
-	if round and type(round.deck) == "table" and round.deck.kind == "locked" then
+	local locked = locked_tile(round)
+	if locked then
 		plan.draft = false
+		plan.locked = locked
 	elseif draft_rule(round) then
-		-- Ban and pick: a Draft from the round's pool, unless there is only one
-		-- tile (then it is played like a locked deck, apply_round).
 		local lobby = MPAPI.get_current_lobby()
-		plan.draft = single_tile(round) == nil and lobby ~= nil and MPAPI.has_server_referee(lobby)
+		plan.draft = lobby ~= nil and MPAPI.has_server_referee(lobby)
 	end
 	return plan
 end
 
--- Shows the lobby page if the player isn't on it. MPAPI switches pages when a
--- lobby connects, but only for the mod in focus; in a live test one of two
--- clients stayed on the tournament screen while its game started. Never from
--- a run.
+-- Shows the lobby page if the player isn't on it: MPAPI switches pages on
+-- connect only for the mod in focus. Never from a run.
 function PVP.show_tournament_lobby_page()
 	if in_menus() and MPAPI.get_current_lobby() and MPAPI.pages.current_key() ~= "pvp_lobby" then
 		PVP.match_log("debug", "Tournament: showing the lobby page (was " .. tostring(MPAPI.pages.current_key()) .. ")")
@@ -379,10 +380,9 @@ PVP.Tournaments.on_change(function()
 	end
 end)
 
--- The series panel's countdown, once a second, only while the player is in a
--- tournament match's lobby: the panel starts it when it is built. Balatro also
--- clears its event queue when a run starts, which stops it; the panel then
--- restarts it when it hasn't ticked for a while.
+-- The series panel's countdown ticks once a second while the player is in a
+-- tournament match's lobby. Starting a run clears Balatro's event queue, so
+-- building the panel restarts it when it has stopped.
 local last_tick = 0
 local tick
 

@@ -318,9 +318,12 @@ function PVP.on_game_start(params)
 		plan = PVP.tournament_setup_plan(plan, meta)
 	end
 	if not (plan.votes or plan.draft) then
-		-- With Different Decks every player keeps their own pick; pinning the host's deck here
-		-- would overwrite it.
-		if PVP.LOBBY.config.different_decks == true then
+		-- A locked tournament round plays its own deck and stake on every client.
+		-- With Different Decks every player keeps their own pick; pinning the
+		-- host's deck here would overwrite it.
+		if plan.locked then
+			proceed(plan.locked)
+		elseif PVP.LOBBY.config.different_decks == true then
 			proceed(nil)
 		else
 			proceed(meta.deck)

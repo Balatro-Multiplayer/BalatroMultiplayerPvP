@@ -10,16 +10,17 @@
 PVP.Tournaments = PVP.Tournaments or {}
 local TN = PVP.Tournaments
 
--- Kept in step with the server's NotifyCode (nakama/src/notify.ts).
+-- Kept in step with the server's NotifyCode (nakama/src/notify.ts); 112 and
+-- 113 are the server's stored notifications and announcements.
 TN.NotifyCode = {
 	-- {tournamentId, name, matchId, kind = "open"|"series"|"reminder", deadline,
 	-- minutesLeft, opponent = {id, name}}: ready up for a match.
-	MATCH = 112,
+	MATCH = 114,
 	-- {tournamentId, name, matchId, code, game, wins, reused}: the match's
 	-- lobby is ready (pvp_api/tournament/play.lua joins it).
-	LOBBY = 113,
+	LOBBY = 115,
 	-- {tournamentId, name, kind, matchId}: something changed; refresh.
-	UPDATED = 114,
+	UPDATED = 116,
 }
 
 
@@ -30,6 +31,8 @@ TN.state = TN.state
 		-- view of the ones in check-in or running (views[id]).
 		mine = nil,
 		views = {},
+		-- Why the last load of views[id] failed (nil once one succeeds).
+		view_errors = {},
 		-- Public upcoming tournaments (tournament_list).
 		browse = nil,
 		-- The last refusal to show instead of the lists (nil when fine).
@@ -139,6 +142,32 @@ function TN.ready(id, ready, cb)
 	act("tournament_ready", id, { id = id, ready = ready ~= false }, PVP.T(ready ~= false and "k_tn_busy_readying" or "k_tn_busy_unreadying"), cb)
 end
 
+-- Stores a tournament_get answer under the id that was asked for, whatever
+-- the UI shows by the time it arrives.
+local function store_view(id, err, data)
+	if err then
+		TN.state.view_errors[id] = err
+	elseif data and data.tournament then
+		TN.state.views[id] = data.tournament
+		TN.state.view_errors[id] = nil
+	end
+end
+
+-- Re-reads one tournament into state.views[id], then calls changed(). One
+-- request per id at a time.
+local loading_views = {}
+function TN.load(id)
+	if not id or loading_views[id] then
+		return
+	end
+	loading_views[id] = true
+	TN.get({ id = id }, function(err, data)
+		loading_views[id] = nil
+		store_view(id, err, data)
+		changed()
+	end)
+end
+
 -- The tournaments whose full view the UI needs (check-in state, the
 -- player's match and its ready-up), at most a handful.
 local DETAIL_STATUSES = { check_in = true, running = true }
@@ -176,9 +205,7 @@ function TN.refresh()
 		pending = pending + #wanted
 		for _, id in ipairs(wanted) do
 			TN.get({ id = id }, function(get_err, view)
-				if not get_err and view and view.tournament then
-					TN.state.views[id] = view.tournament
-				end
+				store_view(id, get_err, view)
 				done()
 			end)
 		end

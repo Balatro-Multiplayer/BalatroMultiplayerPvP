@@ -26,6 +26,10 @@ for _, path in ipairs(FILES) do
 	for name in src:gmatch('TUI%.button%([^,]+,%s*"([%w_]+)"') do
 		used[#used + 1] = { name = name, path = path }
 	end
+	-- The tournament screen's button(label_key, "mp_pvp_...", ...).
+	for name in src:gmatch('[^%w_.]button%("[%w_]+",%s*"([%w_]+)"') do
+		used[#used + 1] = { name = name, path = path }
+	end
 end
 for _, u in ipairs(used) do
 	if not defined[u.name] then
