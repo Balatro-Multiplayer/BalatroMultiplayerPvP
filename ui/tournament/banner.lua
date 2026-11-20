@@ -1,10 +1,6 @@
--- The "your match is open" banner. When a tournament match opens (or a
--- ready-up deadline is close) and the player isn't on that tournament's
--- screen, a banner slides in at the top with a sound. It never takes the
--- player anywhere by itself: READY readies up for the match, and GO opens
--- the tournament screen (when PvP has it); both only in the menus, so a
--- running game is never interrupted. It goes away on its own after
--- SHOW_SECONDS.
+-- The "your match is open" banner, shown when the player isn't on that
+-- tournament's screen. It never takes the player anywhere by itself, and its
+-- READY and GO work only in the menus, so a run is never interrupted.
 
 PVP.TUI = PVP.TUI or {}
 local TUI = PVP.TUI

@@ -339,11 +339,9 @@ function TUI.round_check_in(view)
 	return out
 end
 
--- Where the tournament pages sit. The page box is anchored to the bottom of
--- the screen (MPAPI api/page/manager.lua, align "bmi"); the Find Game pillars
--- push it 1.5 below the edge, which is fine for their short cards but cut
--- these taller panels off. Lift it just above the edge instead, and move the
--- title logo up so the panels don't run into it.
+-- MPAPI anchors the page box to the bottom edge. The tournament pages are
+-- taller than Find Game's cards: they sit just above the edge, with the title
+-- logo moved up out of their way.
 TUI.PAGE_LIFT = -0.25
 TUI.LOGO_OFFSET = -3.4
 
@@ -366,10 +364,8 @@ function TUI.page_enter()
 end
 
 -- Live text: a text node that follows live.text and live.colour every frame
--- without rebuilding its UI (Balatro text nodes read ref_table[ref_value] as
--- they draw). Countdowns use it, so the rows and buttons around them are only
--- rebuilt when something real changes -- rebuilding every second made the
--- buttons flicker.
+-- (Balatro text nodes read ref_table[ref_value] as they draw). Countdowns use
+-- it so the UI around them isn't rebuilt every second.
 function TUI.live(store, key)
 	store[key] = store[key] or { text = "", colour = { 1, 1, 1, 1 } }
 	return store[key]
