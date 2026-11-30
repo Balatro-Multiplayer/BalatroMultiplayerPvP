@@ -79,6 +79,13 @@ local evaluate_round_ref = G.FUNCS.evaluate_round
 G.FUNCS.evaluate_round = function()
 	if G.after_pvp then
 		G.after_pvp = nil
+		local pending = PVP.GAME.pizza_pending
+		if pending then
+			PVP.GAME.pizza_pending = nil
+			PVP.GAME.pizza_discards = PVP.GAME.pizza_discards + pending
+			G.GAME.round_resets.discards = G.GAME.round_resets.discards + pending
+			ease_discard(pending)
+		end
 		SMODS.calculate_context({ mp_end_of_pvp = true })
 	end
 	evaluate_round_ref()
