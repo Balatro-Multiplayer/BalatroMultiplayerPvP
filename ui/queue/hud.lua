@@ -36,23 +36,49 @@ function Hud.spread_factor(spread)
 end
 
 -- `centre`: the rating the ticket carries, when known; else the rating record's.
-function Hud.range_text(rating, spread, centre)
+function Hud.range_text(rating, spread, centre, window)
 	if not rating then return "..." end
 	if PVP.placement_progress(rating) then
 		local step, total = Hud.search_step(spread)
 		return localize({ type = "variable", key = "k_pvp_queue_widening", vars = { step, total } })
 	end
+	-- In an instant queue range the ticket has one open end: everyone at or above the floor (or at
+	-- or below the ceiling), and past the edge once the range has opened. Say so, not rating +- spread.
+	if window and window.side == "upper" and window.lo then
+		return localize({ type = "variable", key = "k_pvp_queue_instant_min", vars = { math.floor(window.lo) } })
+	elseif window and window.side == "lower" and window.hi then
+		return localize({ type = "variable", key = "k_pvp_queue_instant_max", vars = { math.ceil(window.hi) } })
+	end
 	local r = math.floor((centre or tonumber(rating.rating) or 0) + 0.5)
 	return string.format("%d-%d", r - spread, r + spread)
 end
 
--- The handle's queue time, ticket rating, and server-side window (nil until the first ticket
--- is in). All three are MPAPI privates (api/matchmaking/api.lua); nothing else here reads them.
+-- The handle's queue time, ticket rating, server-side window, and the queue's instant ranges (nil
+-- until the first ticket is in; the ranges nil too when the queue has none). All are MPAPI privates
+-- (api/matchmaking/api.lua); nothing else here reads them.
 -- Reaching into another mod's underscores is dumb. TODO: expose these through MPAPI's API.
 local function ticket()
 	local h = Hud.handle
 	if not h then return nil end
-	return h._queued_at, h._nakama_rating, h._nakama_spread
+	return h._queued_at, h._nakama_rating, h._nakama_spread, h._nakama_ranges
+end
+
+-- The window of a ranked ticket in an instant queue range, as { side = "upper" | "lower", lo, hi }
+-- (an open end is nil); nil when the player is in no range, or MPAPI predates the instant queue.
+-- The ticket is swapped on MPAPI's schedule, every search step and when the range opens, so the
+-- window is the one the last swap made, not what the wait would make by now.
+function Hud.instant_window(rating, ranges, waited)
+	local M = MPAPI.matchmaking
+	if not (ranges and rating and M.instant_side and M.instant_open_at and M.ranked_window) then return nil end
+	local side = M.instant_side(rating, ranges)
+	if not side then return nil end
+	waited = math.max(0, waited or 0)
+	local step = M.RANKED_SPREAD_EXPAND_SECS
+	local swapped = math.floor(waited / step) * step
+	local open_at = M.instant_open_at(rating, ranges)
+	if open_at and open_at <= waited and open_at > swapped then swapped = open_at end
+	local lo, hi = M.ranked_window(rating, swapped, ranges)
+	return { side = side, lo = lo, hi = hi }
 end
 
 local function elapsed()
@@ -65,6 +91,13 @@ local function search_spread()
 	if not Hud.ranked then return M.ranked_spread(elapsed()) end
 	local _, _, spread = ticket()
 	return spread or M.RANKED_SPREAD_INITIAL
+end
+
+-- What the range line says right now.
+local function range_label()
+	local _, centre, _, ranges = ticket()
+	local window = Hud.instant_window(centre, ranges, elapsed())
+	return Hud.range_text(Hud.rating, Hud.spread or MPAPI.matchmaking.RANKED_SPREAD_INITIAL, centre, window)
 end
 
 -- DynaText resolves these references every frame.
@@ -80,8 +113,7 @@ local live = setmetatable({}, {
 				.. "  "
 				.. localize({ type = "variable", key = "k_pvp_queue_in_queue", vars = { Hud.in_queue } })
 		elseif k == "range" then
-			local _, centre = ticket()
-			return Hud.range_text(Hud.rating, Hud.spread or MPAPI.matchmaking.RANKED_SPREAD_INITIAL, centre)
+			return range_label()
 		end
 		return ""
 	end,
@@ -245,6 +277,7 @@ function Hud.start(queue_id, handle)
 	Hud.in_queue = nil
 	Hud.next_poll = now()
 	Hud.rating = nil
+	Hud.range_label = nil
 	if Hud.ranked then
 		Hud.rating = false
 		local ticket, generation = Hud.ticket, Hud.generation
@@ -286,6 +319,13 @@ local function tick_hud()
 		end
 	end
 	Cards.update_fan(Hud.fan, t, Hud.spread_factor(Hud.spread))
+	-- An instant queue range opens between search steps; the range line changes then too.
+	local label = Hud.ranked and range_label()
+	if label and Hud.range_label and Hud.range_label ~= "..." and label ~= Hud.range_label then
+		local range = Hud.hud and Hud.hud:get_UIE_by_ID("pvp_queue_hud_range")
+		if range and range.config.object then range.config.object:pulse(0.6) end
+	end
+	Hud.range_label = label
 	local minute = math.floor(waited / 60)
 	if minute > Hud.last_minute then
 		Hud.last_minute = minute

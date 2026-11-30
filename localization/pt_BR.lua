@@ -1745,6 +1745,8 @@ return {
 			k_pvp_placement_progress = "Colocação: #1#",
 			k_pvp_queue_in_queue = "#1# na fila",
 			k_pvp_queue_widening = "Ampliando busca #1#/#2#",
+			k_pvp_queue_instant_min = ">=#1# (IQ)",
+			k_pvp_queue_instant_max = "<=#1# (IQ)",
 			k_pvp_reveal_players = "#1# jogadores",
 			k_pvp_starting_in = "Começando em #1#",
 			k_start_refused = "Início recusado: #1#",

@@ -123,6 +123,80 @@ eq(Q.range_text(placing, 250), "k_pvp_queue_widening:3,10", "a placing player's 
 eq(Q.range_text(placed, 200, 1500), "1300-1700", "the range centres on the ticket's rating")
 eq(Q.range_text(placing, 250, 640), "k_pvp_queue_widening:3,10", "even with the ticket's rating known")
 
+-- The instant queue range line. These MPAPI functions are copied from MPAPI 1.0.8
+-- (api/matchmaking/api.lua) so the HUD is checked against the real windows.
+local M = MPAPI.matchmaking
+function M.ranked_spread(wait)
+	local steps = math.floor(math.max(0, wait or 0) / M.RANKED_SPREAD_EXPAND_SECS)
+	return math.min(M.RANKED_SPREAD_INITIAL + steps * M.RANKED_SPREAD_EXPAND_RATE, M.RANKED_SPREAD_CAP)
+end
+function M.secs_to_span(gap)
+	local reach = math.min(math.max(gap or 0, 0), M.RANKED_SPREAD_CAP)
+	local steps = math.max(0, math.ceil((reach - M.RANKED_SPREAD_INITIAL) / M.RANKED_SPREAD_EXPAND_RATE))
+	return steps * M.RANKED_SPREAD_EXPAND_SECS
+end
+function M.instant_side(rating, ranges)
+	if type(ranges) ~= "table" or type(rating) ~= "number" then return nil end
+	if type(ranges.floor) == "number" and rating >= ranges.floor then
+		return "upper", ranges.floor, rating - ranges.floor, ranges.floorMultiplier
+	end
+	if type(ranges.ceiling) == "number" and rating <= ranges.ceiling then
+		return "lower", ranges.ceiling, ranges.ceiling - rating, ranges.ceilingMultiplier
+	end
+end
+function M.instant_open_at(rating, ranges)
+	local side, _, gap, multiplier = M.instant_side(rating, ranges)
+	if not side then return nil end
+	return M.secs_to_span(gap) * math.max(0.1, multiplier or 1)
+end
+M.INSTANT_EXTRA_CAP = M.RANKED_SPREAD_CAP - M.RANKED_SPREAD_INITIAL
+function M.ranked_window(rating, wait_secs, ranges)
+	local wait = math.max(0, wait_secs or 0)
+	local spread = M.ranked_spread(wait)
+	local lo, hi = rating - spread, rating + spread
+	local side, edge = M.instant_side(rating, ranges)
+	if not side then return lo, hi end
+	local open_at = M.instant_open_at(rating, ranges)
+	local extra = 0
+	if wait >= open_at then
+		local steps = math.floor((wait - open_at) / M.RANKED_SPREAD_EXPAND_SECS)
+		extra = math.min(steps * M.RANKED_SPREAD_EXPAND_RATE, M.INSTANT_EXTRA_CAP)
+	end
+	if side == "upper" then
+		if wait < open_at then return edge, nil end
+		return math.min(lo, edge - extra), nil
+	end
+	if wait < open_at then return nil, edge end
+	return nil, math.max(hi, edge + extra)
+end
+
+local IQ = { floor = 1000, ceiling = 400, floorMultiplier = 1.5, ceilingMultiplier = 1.5 }
+local function iq_text(rating, waited, ranges)
+	return Q.range_text(placed, 150, rating, Q.instant_window(rating, ranges or IQ, waited))
+end
+eq(iq_text(1620, 0), "k_pvp_queue_instant_min:1000", "upper range: the floor, at or above")
+eq(iq_text(1620, 404), "k_pvp_queue_instant_min:1000", "upper range: still the floor before the range opens (405s at x1.5)")
+eq(iq_text(1620, 449), "k_pvp_queue_instant_min:1000", "upper range: opened, but the first step past the floor is the next swap")
+eq(iq_text(1620, 450), "k_pvp_queue_instant_min:950", "upper range: reaches under the floor by one step")
+eq(iq_text(1620, 900), "k_pvp_queue_instant_min:550", "upper range: stops 450 under the floor")
+eq(iq_text(1219, 89), "k_pvp_queue_instant_min:1000", "upper range, nearer: the floor before it opens (90s)")
+eq(iq_text(1219, 90), "k_pvp_queue_instant_min:919", "upper range, nearer: the swap at the moment it opens")
+eq(iq_text(1219, 119), "k_pvp_queue_instant_min:919", "upper range, nearer: no change between swaps")
+eq(iq_text(1219, 120), "k_pvp_queue_instant_min:869", "upper range, nearer: the next step")
+eq(iq_text(100, 134), "k_pvp_queue_instant_max:400", "lower range: the ceiling, at or below")
+eq(iq_text(100, 135), "k_pvp_queue_instant_max:450", "lower range: reaches over the ceiling when it opens")
+eq(iq_text(1620, 0, { floor = 1000, floorMultiplier = 1 }), "k_pvp_queue_instant_min:1000", "a range with only a floor")
+eq(iq_text(300, 0, { floor = 1000, floorMultiplier = 1 }), "150-450", "a player outside the only range keeps the plain window")
+eq(iq_text(800, 0), "650-950", "a player between the ranges keeps the plain window")
+eq(Q.instant_window(1620, nil, 0), nil, "no window in a queue without ranges")
+eq(Q.instant_window(nil, IQ, 0), nil, "no window before the ticket's rating is known")
+eq(Q.range_text(placing, 250, 640, { side = "upper", lo = 1000 }), "k_pvp_queue_widening:3,10", "a placing player's range still hides the rating")
+local ranked_window = M.ranked_window
+M.ranked_window = nil
+eq(Q.instant_window(1620, IQ, 0), nil, "an MPAPI without the instant queue gets the plain window")
+eq(Q.range_text(placed, 200, 1620, Q.instant_window(1620, IQ, 0)), "1420-1820", "and its plain range text")
+M.ranked_window = ranked_window
+
 local elo, rank = Reveal.card_lines(placed)
 eq(elo, "Elo 1432", "placed card Elo")
 eq(rank, "#42", "placed card rank")
