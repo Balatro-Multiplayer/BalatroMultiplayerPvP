@@ -15,9 +15,6 @@ local function in_menus()
 	return G.STAGE == G.STAGES.MAIN_MENU
 end
 
--- Defined further down; the series panel (above them) calls it.
-local ensure_ticking
-
 local function current_code()
 	local lobby = MPAPI.get_current_lobby()
 	return lobby and lobby.code or nil
@@ -208,6 +205,21 @@ function PVP.show_tournament_lobby_page()
 	end
 end
 
+-- A game is handed to the lobby: its start and Draft happen on the lobby page.
+local function show_lobby_page_soon()
+	G.E_MANAGER:add_event(Event({
+		trigger = "after",
+		delay = 0.2,
+		timer = "REAL",
+		blockable = false,
+		blocking = false,
+		func = function()
+			PVP.show_tournament_lobby_page()
+			return true
+		end,
+	}))
+end
+
 local function ready_up_in_lobby()
 	PVP.signal_ready(true)
 	PVP.start_ready_resync()
@@ -239,6 +251,7 @@ function PVP.tournament_lobby_ready(content)
 	if current_code() == content.code then
 		PVP._tournament_lobby = { id = content.tournamentId, match_id = content.matchId, code = content.code }
 		ready_up_in_lobby()
+		show_lobby_page_soon()
 		return
 	end
 	-- Only from the menus, and not from inside another lobby: never pull a
@@ -269,28 +282,16 @@ function PVP.tournament_lobby_ready(content)
 		end
 		apply_round(lobby)
 		ready_up_in_lobby()
-		-- After MPAPI's own page switch has had its chance.
-		G.E_MANAGER:add_event(Event({
-			trigger = "after",
-			delay = 0.2,
-			timer = "REAL",
-			blockable = false,
-			blocking = false,
-			func = function()
-				PVP.show_tournament_lobby_page()
-				return true
-			end,
-		}))
+		show_lobby_page_soon()
 	end)
-	-- The server closes the lobby once the match is decided; MPAPI shows the
-	-- exit page.
+	-- The lobby closes once its players have left (or the server closes it);
+	-- MPAPI shows the exit page.
 	lobby:on(MPAPI.LobbyEvent.DISCONNECTED, function()
 		PVP._tournament_lobby = nil
 	end)
 end
 
--- READY / UNREADY for the player's match (the series panel; the tournament
--- screen uses them too).
+-- READY / UNREADY for the player's match (the tournament screen).
 G.FUNCS.mp_pvp_tournament_ready = function(e)
 	local id = e.config.ref_table and e.config.ref_table.id
 	if id then
@@ -311,107 +312,4 @@ G.FUNCS.mp_pvp_tournament_join_game = function(e)
 	if ref and ref.code then
 		PVP.tournament_lobby_ready({ tournamentId = ref.id, matchId = ref.match_id, code = ref.code })
 	end
-end
-
--- The match the lobby plays, from the tournament's view.
-local function lobby_match()
-	local tl = PVP._tournament_lobby
-	local view = tl and PVP.Tournaments.state.views[tl.id]
-	if not view or not view.bracket then
-		return nil, view
-	end
-	for _, m in ipairs(view.bracket) do
-		if m.id == tl.match_id then
-			return m, view
-		end
-	end
-	return nil, view
-end
-
-local status_live = { text = "", colour = { 1, 1, 1, 1 } }
-
--- The series panel shown in the lobby between games (inside the matchmade
--- status panel, ui/lobby/controls.lua).
-function PVP.build_tournament_lobby_status()
-	ensure_ticking()
-	local m, view = lobby_match()
-	local rows = {}
-	if view then
-		rows[#rows + 1] = TUI.name_line(view.summary, 0.45)
-	end
-	if not m then
-		rows[#rows + 1] = TUI.message(PVP.T("k_tn_lobby_starting_match"), G.C.UI.TEXT_LIGHT)
-		return rows
-	end
-	local a = type(m.players[1]) == "table" and m.players[1].name or "?"
-	local b = type(m.players[2]) == "table" and m.players[2].name or "?"
-	rows[#rows + 1] = TUI.title(string.format("%s   %d - %d   %s", a, m.wins[1] or 0, m.wins[2] or 0, b), G.C.UI.TEXT_LIGHT, 0.5)
-	if (m.bestOf or 1) > 1 then
-		rows[#rows + 1] = TUI.message(PVP.T("k_tn_best_of", m.bestOf))
-	end
-	local clock = m.clock
-	local side = PVP.Tournaments.my_side(m)
-	if m.status == "done" then
-		rows[#rows + 1] = TUI.message(PVP.T("k_tn_lobby_match_over"), G.C.GREEN)
-	elseif clock and clock.phase == "ready_up" then
-		local readied = side and clock.ready and clock.ready[side]
-		local left = clock.deadline and PVP.TournamentTime.clock(clock.deadline) or nil
-		TUI.set_live(status_live, left and PVP.T("k_tn_lobby_next_game_left", left) or PVP.T("k_tn_lobby_next_game"), readied and G.C.GREEN or G.C.GOLD)
-		rows[#rows + 1] = { n = G.UIT.R, config = { align = "cm", padding = 0.06 }, nodes = { TUI.live_text(status_live, 0.42) } }
-		local id = PVP._tournament_lobby.id
-		rows[#rows + 1] = {
-			n = G.UIT.R,
-			config = { align = "cm", padding = 0.08 },
-			nodes = {
-				readied and TUI.button(PVP.T("k_tn_b_unready"), "mp_pvp_tournament_unready", { id = id }, G.C.ORANGE, 3, 0.5)
-					or TUI.button(PVP.T("k_tn_b_ready"), "mp_pvp_tournament_ready", { id = id }, G.C.GREEN, 3, 0.5),
-			},
-		}
-	else
-		rows[#rows + 1] = TUI.message(PVP.T("k_tn_lobby_starting_game"), G.C.UI.TEXT_LIGHT)
-	end
-	return rows
-end
-
--- Keep the lobby's series panel current: data changes rebuild it, the clock ticks in place.
-PVP.Tournaments.on_change(function()
-	if PVP._tournament_lobby and PVP.lobby and PVP.lobby.refresh_mm_status then
-		PVP.lobby.refresh_mm_status()
-	end
-end)
-
--- The series panel's countdown ticks once a second while the player is in a
--- tournament match's lobby. Starting a run clears Balatro's event queue, so
--- building the panel restarts it when it has stopped.
-local last_tick = 0
-local tick
-
-ensure_ticking = function()
-	if love.timer.getTime() - last_tick > 3 then
-		tick()
-	end
-end
-
-tick = function()
-	last_tick = love.timer.getTime()
-	G.E_MANAGER:add_event(Event({
-		trigger = "after",
-		delay = 1,
-		timer = "REAL",
-		blockable = false,
-		blocking = false,
-		func = function()
-			if not PVP._tournament_lobby then
-				return true
-			end
-			local m = lobby_match()
-			if m and m.clock and m.clock.phase == "ready_up" and m.clock.deadline then
-				local side = PVP.Tournaments.my_side(m)
-				local readied = side and m.clock.ready and m.clock.ready[side]
-				TUI.set_live(status_live, PVP.T("k_tn_lobby_next_game_left", PVP.TournamentTime.clock(m.clock.deadline)), readied and G.C.GREEN or G.C.GOLD)
-			end
-			tick()
-			return true
-		end,
-	}))
 end

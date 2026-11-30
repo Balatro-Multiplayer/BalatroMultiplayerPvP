@@ -39,7 +39,7 @@ for _, path in ipairs(FILES) do
 end
 check("keys found", used > 30, tostring(used))
 
-check("plain", PVP.T("k_tn_lobby_match_over") == "Match over. Back to the tournament...")
+check("plain", PVP.T("k_tn_paused") == "PAUSED")
 check("arguments", PVP.T("k_tn_status_ready_up", "Ann") == "Ready up vs Ann")
 check("missing argument", PVP.T("k_tn_best_of") == "Best of #1#" and PVP.T("k_tn_best_of", nil, 2) == "Best of ")
 check("unknown key shows itself", PVP.T("k_tn_no_such_key") == "k_tn_no_such_key")

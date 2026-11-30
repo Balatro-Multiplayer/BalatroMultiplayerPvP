@@ -1,5 +1,6 @@
 -- A tournament's own screen (page pvp_tournament, params {id}): where the
--- player waits and readies up, and where leaving a match's lobby lands. It
+-- player waits and readies up, also between games (leaving a match's lobby
+-- lands here, pvp_api/tournament/play.lua). It
 -- shows PVP.Tournaments.state.views[id], reloads it every few seconds, and
 -- rebuilds only when what it shows changes.
 
@@ -315,12 +316,6 @@ local function tick()
 				return true
 			end
 			screen.seconds = (screen.seconds or 0) + 1
-			-- Already in this match's lobby (its game is on): that is where to be.
-			local current = MPAPI.get_current_lobby()
-			if current and PVP._tournament_lobby and current.code == PVP._tournament_lobby.code then
-				PVP.show_tournament_lobby_page()
-				return true
-			end
 			if screen.seconds % REFRESH_SECONDS == 0 then
 				load()
 			else
