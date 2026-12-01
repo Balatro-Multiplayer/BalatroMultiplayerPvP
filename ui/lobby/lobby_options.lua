@@ -251,7 +251,6 @@ end
 
 local function player_rows()
 	local rows = {}
-	local lobby = MPAPI.get_current_lobby()
 	if PVP.LOBBY.config.manhunt then
 		rows[#rows + 1] = option_row(MPAPI.disableable_option_cycle({
 			id = "mp_pvp_manhunt_role",
@@ -265,17 +264,17 @@ local function player_rows()
 				return PVP.LOBBY.team_id == "RUNNER" or not PVP.is_runner_taken()
 			end,
 		}).node)
-		if lobby and lobby.is_host then
-			rows[#rows + 1] = option_row(create_option_cycle({
-				id = "mp_pvp_manhunt_hunter_lives",
-				label = "Hunter Lives",
-				options = { "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" },
-				current_option = (PVP.LOBBY.config.manhunt_hunter_lives or 7) - 6,
-				opt_callback = "mp_pvp_change_manhunt_hunter_lives",
-				w = 4,
-				scale = 0.6,
-			}))
-		end
+		-- Shown to everyone; locked for guests so they can read the host's pick.
+		rows[#rows + 1] = option_row(MPAPI.disableable_option_cycle({
+			id = "mp_pvp_manhunt_hunter_lives",
+			label = "Hunter Lives",
+			options = { "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" },
+			current_option = (PVP.LOBBY.config.manhunt_hunter_lives or 7) - 6,
+			opt_callback = "mp_pvp_change_manhunt_hunter_lives",
+			w = 4,
+			scale = 0.6,
+			enabled = is_host,
+		}).node)
 	elseif PVP.LOBBY.config.team_based then
 		rows[#rows + 1] = option_row(create_option_cycle({
 			id = "mp_pvp_team_pick",
@@ -398,7 +397,7 @@ G.FUNCS.mp_pvp_change_team = function(e)
 end
 
 G.FUNCS.mp_pvp_change_manhunt_hunter_lives = function(e)
+	if not is_host() then return end
 	PVP.LOBBY.config.manhunt_hunter_lives = e.to_key + 6
-	local lobby = MPAPI.get_current_lobby()
-	if lobby and lobby.is_host then lobby:set_metadata(PVP.pvp_lobby_metadata(PVP._pvp_gamemode, PVP._pvp_kind)) end
+	publish_options()
 end
