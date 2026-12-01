@@ -1975,6 +1975,7 @@ end
 
 -- failTimer (non-PvP ante timer): sender loses a life; match ends only when exactly
 -- one player remains alive. Same N>2 progress-nudge as referee_on_fail_round.
+-- No pending death: a timer death isn't a failed blind, so the match is decided at once.
 function PVP.referee_on_fail_timer(from)
 	if not is_host() then
 		return
@@ -1989,10 +1990,6 @@ function PVP.referee_on_fail_timer(from)
 		resolve_team_pending()
 	end
 	if pl.lives == 0 then
-		if begin_pending_death(pl) or begin_team_pending_death(pl) then
-			return
-		end
-		begin_many_pending_death(pl)
 		if check_any_win() then
 			return
 		end
