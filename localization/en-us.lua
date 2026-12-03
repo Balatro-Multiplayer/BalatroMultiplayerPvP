@@ -1480,6 +1480,8 @@ return {
 			b_continue_singleplayer = "Continue in Singleplayer",
 			b_the_order_integration = "Enable The Order Integration",
 			b_preview_integration = "Enable Score Preview",
+			b_preview_singleplayer = "Score Preview in Singleplayer",
+			k_preview_singleplayer_desc = "Also show the score preview in plain singleplayer runs. Never applies in other mods' games.",
 			b_skip_tutorial = "Skip Tutorial",
 			k_yes = "Yes",
 			k_no = "No",
