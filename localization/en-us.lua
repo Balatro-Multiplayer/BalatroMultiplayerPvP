@@ -1723,6 +1723,8 @@ return {
 			k_pvp_reveal_players = "#1# players",
 			k_pvp_queue_in_queue = "#1# in queue",
 			k_pvp_queue_widening = "Widening search #1#/#2#",
+			k_pvp_queue_instant_min = ">=#1# (IQ)",
+			k_pvp_queue_instant_max = "<=#1# (IQ)",
 			k_end_player_jokers = "#1#'s Jokers",
 			k_end_player_deck = "#1#'s Deck",
 			k_end_player_left = "#1# -- left the match",
