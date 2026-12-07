@@ -188,6 +188,7 @@ eq(iq_text(100, 135), "k_pvp_queue_instant_max:450", "lower range: reaches over 
 eq(iq_text(1620, 0, { floor = 1000, floorMultiplier = 1 }), "k_pvp_queue_instant_min:1000", "a range with only a floor")
 eq(iq_text(300, 0, { floor = 1000, floorMultiplier = 1 }), "150-450", "a player outside the only range keeps the plain window")
 eq(iq_text(800, 0), "650-950", "a player between the ranges keeps the plain window")
+eq(Q.range_text(placed, 150, 1620, { side = "upper", lo = -150 }), "k_pvp_queue_instant_min:0", "a lowered floor never shows below zero")
 eq(Q.instant_window(1620, nil, 0), nil, "no window in a queue without ranges")
 eq(Q.instant_window(nil, IQ, 0), nil, "no window before the ticket's rating is known")
 eq(Q.range_text(placing, 250, 640, { side = "upper", lo = 1000 }), "k_pvp_queue_widening:3,10", "a placing player's range still hides the rating")
