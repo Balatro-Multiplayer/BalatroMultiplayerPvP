@@ -178,7 +178,7 @@ function PVP.Ruleset(init)
 	MPAPI.Rulesets["ruleset_mp_" .. init.key] = MPAPI.resolve_layers(init)
 	return { inject = function() end }
 end
-SMODS, Tag, Back, Card = {}, {}, {}, {}
+SMODS, Tag, Back, Card, Game = {}, {}, {}, {}, {}
 PVP.LayerKey = PVP.LayerKey or { MULTIPLAYER_CONTENT = "multiplayer_content" }
 MPAPI.Layer(PVP.LayerKey.MULTIPLAYER_CONTENT, {})
 for _, name in ipairs({ "balanced", "expanded", "expanded_draft", "pvp_timer", "smallworld" }) do
@@ -194,6 +194,8 @@ PVP._pvp_action_helpers = setmetatable({}, {
 	end,
 })
 dofile("pvp_api/actions/run_lifecycle.lua")
+-- Cocktail tiles ask for their own mix (lib/matchmaking_policy.lua): none here.
+PVP.MatchmakingPolicy = { tile_cocktail = noop }
 
 local function pool_stakes_and_decks(ruleset, pool_size)
 	local config = PVP._ban_pick_config_for({ ban_pick = { pool_size = pool_size or 9, keep = 1, schedule = {} } }, ruleset)
@@ -223,14 +225,20 @@ check(config.tile_order == D.tile_order, "the config shows tiles in Draft displa
 check(keys_of(stakes) == "1,11,3,4,6,8", "Expanded drafts its allowed stakes, Spectral+ included (" .. keys_of(stakes) .. ")")
 check(decks.b_mp_orange and decks.b_mp_violet and decks.b_mp_cocktail and not decks.b_challenge, "Expanded drafts Orange, Violet and Cocktail, not Challenge")
 check(sizes[9] and keys_of(sizes) == "9", "Expanded boards have 9 tiles")
-local counts = {}
+local counts, plus_max, plus_pools = {}, 0, 0
 for _ = 1, 3000 do
+	local in_pool = 0
 	for _, t in ipairs(config.build_pool()) do
 		counts[t.stake] = (counts[t.stake] or 0) + 1
+		if t.stake == 11 then in_pool = in_pool + 1 end
 	end
+	plus_max = math.max(plus_max, in_pool)
+	if in_pool > 0 then plus_pools = plus_pools + 1 end
 end
+check(plus_max == 1, "Spectral+ never appears more than once in a Draft (max " .. plus_max .. ")")
+check(plus_pools > 300, ("Spectral+ still shows up in many Drafts (%d of 3000)"):format(plus_pools))
 local plus = counts[11] / counts[3]
-check(plus > 0.35 and plus < 0.65, ("Spectral+ comes up about half as often as Green (%.2f)"):format(plus))
+check(plus < 0.5, ("Spectral+ comes up less often than Green (%.2f)"):format(plus))
 stakes, decks = pool_stakes_and_decks("ruleset_mp_smallworld")
 check(decks.b_mp_cocktail, "Small World drafts Cocktail")
 check(keys_of(stakes) == "1,11,3,4,6,8", "Small World drafts the same stakes as Expanded (" .. keys_of(stakes) .. ")")

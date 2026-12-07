@@ -184,6 +184,9 @@ local function remember_names(lobby)
 	end
 end
 
+-- Seconds an opponent must stay away before the "disconnected" overlay shows.
+PVP.DISCONNECT_GRACE = 5
+
 local function departed_player_name(lobby, player_id)
 	local names = known_names[lobby]
 	local name = (names and names[player_id]) or player_name(lobby, player_id)
@@ -199,8 +202,19 @@ end
 -- Copy the host-authored shared metadata into PVP.LOBBY.config / PVP.LOBBY.deck so
 -- PVP's ruleset/gamemode/option reads resolve. Metadata carries the lobby config
 -- fields plus PvP keys (gamemode/ruleset/kind/deck/stake).
-local function mirror_metadata(lobby)
+local function mirror_metadata(lobby, pending_writes)
 	local meta = lobby:get_metadata() or {}
+	if pending_writes then
+		-- The host's later writes are not in the echo yet: read them as written.
+		local merged = {}
+		for k, v in pairs(meta) do
+			merged[k] = v
+		end
+		for k, v in pairs(pending_writes) do
+			merged[k] = v
+		end
+		meta = merged
+	end
 	if meta.cocktail_recipe and not PVP.receive_cocktail_recipe(meta.cocktail_recipe) then return false end
 	-- `gamemode`/`ruleset` in metadata are already MPAPI's own content keys
 	-- ("gamemode_mp_attrition" / "ruleset_mp_balanced"), so they pass straight
@@ -313,6 +327,20 @@ PVP.setup_lobby_mirror = function(lobby)
 	-- Kept per lobby: a later PLAYER_LEFT after a socket drop means the
 	-- disconnect grace period expired, rather than a voluntary leave.
 	local disconnected_players = {}
+	-- A dropped opponent only gets the overlay once they stay away for
+	-- PVP.DISCONNECT_GRACE seconds, so a socket blip that reconnects shows nothing.
+	-- pending_disconnect[id] is the token of the timer still waiting on that player;
+	-- shown_disconnect[id] is the overlay it opened, so a reconnect closes only that one.
+	local pending_disconnect = {}
+	local shown_disconnect = {}
+	local function cancel_disconnect_notice(player_id)
+		pending_disconnect[player_id] = nil
+		local overlay = shown_disconnect[player_id]
+		shown_disconnect[player_id] = nil
+		if overlay and G.OVERLAY_MENU == overlay then
+			G.FUNCS.exit_overlay_menu()
+		end
+	end
 	-- Who was out of the last lobby's match (the referee's lives, the lives
 	-- cache) means nothing in another lobby: a group back home from its public
 	-- match otherwise showed whoever lost there crossed out on the home
@@ -423,6 +451,7 @@ PVP.setup_lobby_mirror = function(lobby)
 	lobby:on(MPAPI.LobbyEvent.PLAYER_LEFT, function(player_id)
 		local departed_name = departed_player_name(lobby, player_id)
 		local disconnected = disconnected_players[player_id]
+		cancel_disconnect_notice(player_id)
 		if player_id ~= lobby.player_id then
 			local message = disconnected and (departed_name .. " did not reconnect.")
 				or (departed_name .. " left the lobby.")
@@ -438,6 +467,9 @@ PVP.setup_lobby_mirror = function(lobby)
 		end
 		if PVP.lobby and PVP.lobby.draw_votes then
 			PVP.lobby.draw_votes:remove(player_id)
+			if PVP._draw_vote_times then
+				PVP._draw_vote_times[player_id] = nil
+			end
 		end
 		mirror_players(lobby)
 		PVP.TRAP_ROW.forget(player_id)
@@ -467,15 +499,33 @@ PVP.setup_lobby_mirror = function(lobby)
 	-- while a player is away, so they follow players dropping and coming back.
 	lobby:on(MPAPI.LobbyEvent.PLAYER_DISCONNECTED, function(player_id)
 		if player_id and player_id ~= lobby.player_id then
-			local departed_name = departed_player_name(lobby, player_id)
 			disconnected_players[player_id] = true
-			PVP.UI.UTILS.overlay_message(departed_name .. " disconnected.\nWaiting for reconnection...")
+			local token = {}
+			pending_disconnect[player_id] = token
+			G.E_MANAGER:add_event(Event({
+				trigger = "after",
+				delay = PVP.DISCONNECT_GRACE,
+				timer = "REAL",
+				blocking = false,
+				blockable = false,
+				func = function()
+					if pending_disconnect[player_id] ~= token then return true end
+					pending_disconnect[player_id] = nil
+					-- Left or replaced meanwhile: a popup now would show over the menu.
+					if lobby._leaving or MPAPI.get_current_lobby() ~= lobby then return true end
+					local departed_name = departed_player_name(lobby, player_id)
+					PVP.UI.UTILS.overlay_message(departed_name .. " disconnected.\nWaiting for reconnection...")
+					shown_disconnect[player_id] = G.OVERLAY_MENU
+					return true
+				end,
+			}))
 		end
 		refresh()
 	end)
 
 	lobby:on(MPAPI.LobbyEvent.PLAYER_RECONNECTED, function(player_id)
 		disconnected_players[player_id] = nil
+		cancel_disconnect_notice(player_id)
 		refresh()
 		PVP.TRAP_ROW.on_player_back(player_id)
 		PVP.reconcile_round()
@@ -508,8 +558,53 @@ PVP.setup_lobby_mirror = function(lobby)
 		end
 	end)
 
+	-- The host's own writes echo back from the server one per set_metadata. Copying an
+	-- older echo over PVP.LOBBY.config would undo a change the host made after it (and
+	-- the next write would then carry the stale value), so while a write of ours is
+	-- still in flight the host mirrors the metadata with those writes laid over it.
+	-- Keys only the server set (cocktail_recipe, the referee checkpoint) still come
+	-- through. Entries expire in case the server never echoes one.
+	local PENDING_ECHO_SECONDS = 5
+	local pending_echoes = {}
+	if not lobby._local_mode and not lobby._pvp_metadata_tracked then
+		lobby._pvp_metadata_tracked = true
+		local raw_set_metadata = lobby.set_metadata
+		function lobby:set_metadata(tbl)
+			if self.is_host then
+				pending_echoes[#pending_echoes + 1] = { at = love.timer.getTime(), written = tbl }
+			end
+			return raw_set_metadata(self, tbl)
+		end
+	end
+	-- The host's writes still unechoed after this event, merged oldest first; nil for none.
+	local function pending_host_writes()
+		if not lobby.is_host then
+			pending_echoes = {}
+			return nil
+		end
+		local now = love.timer.getTime()
+		while pending_echoes[1] and now - pending_echoes[1].at > PENDING_ECHO_SECONDS do
+			table.remove(pending_echoes, 1)
+		end
+		if pending_echoes[1] then
+			table.remove(pending_echoes, 1)
+		end
+		if #pending_echoes == 0 then
+			return nil
+		end
+		local merged = {}
+		for _, entry in ipairs(pending_echoes) do
+			for k, v in pairs(entry.written) do
+				merged[k] = v
+			end
+		end
+		return merged
+	end
+
 	lobby:on(MPAPI.LobbyEvent.METADATA_CHANGED, function(metadata)
-		if mirror_metadata(lobby) == false then return end
+		if mirror_metadata(lobby, pending_host_writes()) == false then
+			return
+		end
 		-- Passive: whatever changed the settings (or created the lobby), the host re-checks the
 		-- verdict against the mirrored config and republishes only if it moved.
 		PVP.refresh_verified_lobby(lobby)
