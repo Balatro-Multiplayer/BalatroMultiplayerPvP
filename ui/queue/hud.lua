@@ -45,7 +45,11 @@ function Hud.range_text(rating, spread, centre, window)
 	-- In an instant queue range the ticket has one open end: everyone at or above the floor (or at
 	-- or below the ceiling), and past the edge once the range has opened. Say so, not rating +- spread.
 	if window and window.side == "upper" and window.lo then
-		return localize({ type = "variable", key = "k_pvp_queue_instant_min", vars = { math.floor(window.lo) } })
+		return localize({
+			type = "variable",
+			key = "k_pvp_queue_instant_min",
+			vars = { math.max(0, math.floor(window.lo)) },
+		})
 	elseif window and window.side == "lower" and window.hi then
 		return localize({ type = "variable", key = "k_pvp_queue_instant_max", vars = { math.ceil(window.hi) } })
 	end
