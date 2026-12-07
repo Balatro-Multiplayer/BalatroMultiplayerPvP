@@ -55,6 +55,25 @@ MPAPI.Layer("smallworld", {
 	end,
 })
 
+local start_run_ref = Game.start_run
+function Game:start_run(args)
+	local result = start_run_ref(self, args)
+	if (args and args.savetext) or not PVP.is_layer_active("smallworld") then return result end
+
+	-- The first shop's vouchers were selected before MPAPI applied Small World's random bans.
+	local offers = self.GAME.current_round.voucher
+	local count = #offers
+	for i = count, 1, -1 do
+		local key = offers[i]
+		if self.GAME.banned_keys[key] then
+			offers.spawn[key] = nil
+			table.remove(offers, i)
+		end
+	end
+	if #offers < count then self.GAME.current_round.voucher = SMODS.get_next_vouchers(offers) end
+	return result
+end
+
 local showman_ref = SMODS.showman
 function SMODS.showman(card_key)
 	if PVP.is_layer_active("smallworld") then return true end
