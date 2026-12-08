@@ -1575,7 +1575,7 @@ return {
 			k_wsob = "WSOB",
 			k_wsob_description = "Conjunto de regras da World Series of Balatro.\n\nPool de cartas quase Vanilla com mudanças mínimas de balanceamento:\n- Comprovante, Pedra de Sangue e Vidro reformulados\n- Justiça banida\n- Sem conteúdo original do Multijogador\n\n(Veja as abas de banimentos e modificações para detalhes)",
 			k_mp_ruleset_balanced = "Equilibrado",
-			k_mp_ruleset_balanced_description = "Balatro quase Vanilla com algumas mudanças de balanceamento.\n\nReformula Comprovante, Pedra de Sangue, Estacionamento Reservado e Vidro.\nJustiça está banida.\nSem cartas originais do Multijogador.\n\n(Veja as abas de banimentos e modificações para detalhes)",
+			k_mp_ruleset_balanced_description = "Balatro quase Vanilla com algumas mudanças de balanceamento.\n\nReformula Comprovante, Pedra de Sangue e Vidro.\nJustiça está banida.\nSem cartas originais do Multijogador.\n\n(Veja as abas de banimentos e modificações para detalhes)",
 			k_legacy_ranked = "Ranqueada Legada",
 			k_legacy_ranked_description = "Um conjunto de regras competitivo minimalista.\n\nSem cartas Multijogador nem mudanças de balanceamento,\nexceto Vidro. Tem configurações travadas:\n- Modo de jogo Atrito\n- A Ordem ativada\n- Requer a versão recomendada do Steamodded",
 			k_experimental_balanced = "Experimental (Equilibrado)",
