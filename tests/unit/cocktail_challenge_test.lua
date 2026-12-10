@@ -227,6 +227,8 @@ check(PVP.LOBBY.deck.cocktail_recipe.challenge == "c_test", "and keeps the chall
 check(not PVP.receive_cocktail_recipe({ decks = { "b_red" }, challenge = "c_missing" }), "an unknown challenge is refused")
 check(not PVP.receive_cocktail_recipe({ decks = { "b_red" }, challenge = 5 }), "so is a challenge that is not an id")
 check(not PVP.receive_cocktail_recipe({ decks = {} }), "no decks and no challenge is no recipe")
+check(PVP.receive_cocktail_recipe({ decks = { "b_red", "b_magic" }, challenge = "c_test" }), "a challenge and two decks is a recipe")
+check(not PVP.receive_cocktail_recipe({ decks = { "b_red", "b_magic", "b_erratic" }, challenge = "c_test" }), "a challenge takes a deck's place, so not three more")
 
 MPAPI = {}
 PVP.LobbyAccess = { RANKED = "ranked", CASUAL = "casual" }

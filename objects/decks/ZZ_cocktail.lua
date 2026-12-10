@@ -159,7 +159,7 @@ function PVP.receive_cocktail_recipe(recipe)
 		type(recipe) ~= "table"
 		or type(recipe.decks) ~= "table"
 		or (#recipe.decks < 1 and recipe.challenge == nil)
-		or #recipe.decks > 3
+		or #recipe.decks + (recipe.challenge and 1 or 0) > 3 -- a challenge takes a deck's place
 		or (recipe.name ~= nil and type(recipe.name) ~= "string")
 		or (recipe.challenge ~= nil and type(recipe.challenge) ~= "string")
 	then
@@ -944,7 +944,7 @@ SMODS.DrawStep({
 					badges[#badges + 1] = v
 				end
 				for i, v in ipairs(badges) do
-					local num = math.min(i, 4)
+					local num = math.min(i, 3)
 					local key = "mp_cocktail_" .. v .. num
 					if not G.shared_stickers[key] then
 						G.shared_stickers[key] = Sprite(

@@ -861,7 +861,6 @@ return {
 					"Challenge: {C:red}#1#{}",
 					"{C:attention}#2#{}",
 					"{C:attention}#3#{}",
-					"{C:attention}#4#{}",
 				},
 			},
 			b_mp_gradient = {
