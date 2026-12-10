@@ -33,10 +33,28 @@ function SMODS.injectItems()
 	return ret
 end
 
+-- A lobby's deck select also offers the Challenge Deck, right before the Cocktail
+-- (or last, without one); Select on it picks the challenge (overrides/challenge_pick.lua).
+function PVP.with_challenge_deck(pool)
+	local out, placed = {}, false
+	for _, back in ipairs(pool) do
+		if back.key == "b_mp_cocktail" and not placed then
+			out[#out + 1] = G.P_CENTERS.b_challenge
+			placed = true
+		end
+		if back.key ~= "b_challenge" then out[#out + 1] = back end
+	end
+	if not placed then out[#out + 1] = G.P_CENTERS.b_challenge end
+	return out
+end
+
 local function hook(orig, type)
 	return function(...)
 		local temp = G.P_CENTER_POOLS[type]
 		if PVP.should_hide_mp_content() then G.P_CENTER_POOLS[type] = G.P_CENTER_POOLS[type .. "_non_mp"] end
+		if type == "Back" and PVP.LOBBY.code and G.P_CENTERS and G.P_CENTERS.b_challenge then
+			G.P_CENTER_POOLS[type] = PVP.with_challenge_deck(G.P_CENTER_POOLS[type])
+		end
 		local results = orig(...)
 		G.P_CENTER_POOLS[type] = temp
 		return results

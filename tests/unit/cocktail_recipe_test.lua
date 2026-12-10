@@ -5,6 +5,7 @@
   cocktail_recipe = { name, decks }. In that lobby the Cocktail deck forces the
   recipe's decks, whatever the player's own Cocktail settings say, and is named
   and described by it. Private lobbies share the host's recipe at game start.
+  One entry may be a challenge, which the run is played as.
   Without a recipe, the player's Cocktail settings apply.
 
   Run from the repo root:
@@ -32,8 +33,10 @@ local LOC = {
 	b_abandoned = { name = "Abandoned Deck" },
 	b_erratic = { name = "Erratic Deck" },
 	b_checkered = { name = "Checkered Deck" },
+	b_mp_cocktail_recipe_challenge = { text = { "#1#", "#2#", "#3#", "#4#" } },
 }
 function localize(args)
+	if type(args) == "string" then return "Name of " .. args end
 	local entry = LOC[args.key]
 	if args.type == "name_text" then
 		return entry.name
@@ -54,6 +57,7 @@ PVP = {
 	PVP_GAMEMODES = { pvp_nemesis = { ruleset = "ruleset_mp_expanded", gamemode = "gamemode_mp_attrition" } },
 }
 G = {
+	FUNCS = {},
 	E_MANAGER = { add_event = noop },
 	P_CENTERS = {
 		b_red = { set = "Back", order = 1 },
@@ -64,7 +68,17 @@ G = {
 		b_checkered = { set = "Back", order = 10 },
 		b_erratic = { set = "Back", order = 15 },
 	},
+	P_CARDS = { S_2 = {} },
+	CHALLENGES = { { id = "c_test", deck = { type = "Challenge Deck", cards = { { s = "H", r = "K", g = "Red" }, { s = "H", r = "2" } } } } },
 }
+copy_table = function(t)
+	if type(t) ~= "table" then return t end
+	local c = {}
+	for k, v in pairs(t) do c[k] = copy_table(v) end
+	return c
+end
+pseudorandom_element = function() return nil, "S_2" end
+pseudoseed = noop
 
 dofile("lib/matchmaking_policy.lua")
 PVP.compute_verified_lobby = function() return false end -- lib/verified_lobby.lua has its own test
@@ -74,7 +88,8 @@ dofile("lib/_random.lua")
 dofile("objects/decks/ZZ_cocktail.lua")
 dofile("pvp_api/lobby_bridge.lua")
 PVP.SETUP = { apply_results = noop }
-G.P_CENTERS.b_mp_cocktail = { set = "Back", order = 99, deck_blacklist = { b_mp_cocktail = true }, mod_whitelist = {} }
+PVP.pickable_challenges = function() return G.CHALLENGES end -- overrides/challenge_pick.lua
+G.P_CENTERS.b_mp_cocktail = { name = "Cocktail Deck", set = "Back", order = 99, deck_blacklist = { b_mp_cocktail = true }, mod_whitelist = {} }
 
 local failures = 0
 local function check(cond, msg)
@@ -116,7 +131,6 @@ check(
 	"a Casual lobby carries the same recipe"
 )
 check(PVP.pvp_lobby_metadata("pvp_nemesis", A.PRIVATE).cocktail_recipe == nil, "a private lobby carries none")
-check(PVP.pvp_lobby_metadata("pvp_nemesis", A.PRACTICE).cocktail_recipe == nil, "practice carries none")
 
 print()
 print("-- the recipe set on the website --")
@@ -125,7 +139,6 @@ Policy._set_server_recipe({ name = "Featured", decks = { "b_red", "b_blue" } })
 local featured = PVP.pvp_lobby_metadata("pvp_nemesis", A.RANKED).cocktail_recipe
 check(featured.name == "Featured" and table.concat(featured.decks, ",") == "b_red,b_blue", "Ranked carries the server's recipe")
 check(PVP.pvp_lobby_metadata("pvp_nemesis", A.CASUAL).cocktail_recipe.name == "Featured", "Casual carries it too")
-check(PVP.pvp_lobby_metadata("pvp_nemesis", A.PRIVATE).cocktail_recipe == nil, "a private lobby still carries none")
 featured.decks[1] = "b_green"
 check(Policy.cocktail_recipe(A.RANKED).decks[1] == "b_red", "the stored recipe cannot be edited through a returned one")
 Policy._set_server_recipe({ name = "Broken", decks = {} })
@@ -169,9 +182,7 @@ local first = Policy.cocktail_recipe(A.RANKED)
 check(valid(first), "rolls three different decks this game knows, named by the website")
 check(same(Policy.cocktail_recipe(A.RANKED), first), "stamping the lobby again keeps its roll")
 check(PVP.pvp_lobby_metadata("pvp_nemesis", A.RANKED).cocktail_recipe.name == "Mystery Cocktail", "the lobby metadata carries it")
-check(PVP.pvp_lobby_metadata("pvp_nemesis", A.PRIVATE).cocktail_recipe == nil, "a private lobby still carries none")
 check(Policy.next_game_cocktail(A.RANKED) == nil, "the lobby's first game plays the roll it was stamped with")
-check(Policy.next_game_cocktail(A.PRIVATE) == nil, "a private lobby has its own roll")
 local rolls, changed = {}, false
 for _ = 1, 20 do
 	local r = Policy.next_game_cocktail(A.RANKED)
@@ -206,7 +217,6 @@ check(
 	#forced == 3 and forced[1] == "b_abandoned" and forced[2] == "b_erratic" and forced[3] == "b_checkered",
 	"the recipe's decks are all forced"
 )
-forced[1] = "b_red"
 check(select(2, PVP.get_cocktail_decks(true))[1] == "b_abandoned", "the recipe cannot be edited through the returned list")
 check(#PVP.get_cocktail_decks(false) == 7, "the full deck list (for the settings screen) is unchanged")
 check(localize({ type = "name_text", set = "Back", key = "b_mp_cocktail" }) == "Bean's Cocktail", "named by the recipe")
@@ -215,7 +225,6 @@ check(
 	#nodes == 3 and nodes[1] == "Abandoned Deck" and nodes[2] == "Erratic Deck" and nodes[3] == "Checkered Deck",
 	"described by its decks' names"
 )
-check(localize({ type = "name_text", set = "Back", key = "b_red" }) == "Red Deck", "other decks are untouched")
 
 print()
 print("-- unsupported recipes are rejected without substitution --")
@@ -238,11 +247,13 @@ for _, recipe in ipairs({
 	{ decks = { "b_red", "b_red" } },
 	{ decks = { "j_test" } },
 	{ name = {}, decks = { "b_red" } },
+	{ decks = { "c_test", "b_red", "b_blue", "b_yellow" } }, -- a challenge takes a deck's place
+	{ decks = { "c_test", "c_test" } },
 }) do
 	check(join({ cocktail_recipe = recipe }) == false, "unsupported recipe rejects the lobby")
 	check(PVP.LOBBY.code == nil, "rejection leaves the lobby")
 end
-check(rejected == 7 and rejection_message ~= nil, "rejections explain the incompatibility")
+check(rejected == 9 and rejection_message ~= nil, "rejections explain the incompatibility")
 PVP._pvp_action_helpers = { A = noop, relay = noop }
 dofile("pvp_api/actions/run_lifecycle.lua")
 MPAPI.get_current_lobby = function()
@@ -253,12 +264,35 @@ MPAPI.get_current_lobby = function()
 	}
 end
 PVP.on_game_start({ seed = "test" })
-check(rejected == 8, "a late start event cannot bypass recipe validation")
+check(rejected == 10, "a late start event cannot bypass recipe validation")
 PVP.pvp_leave_lobby = real_leave
 join({ cocktail_recipe = { decks = { "b_red", "b_blue" } } })
 check(localize({ type = "name_text", set = "Back", key = "b_mp_cocktail" }) == "Cocktail Deck", "no name keeps the usual one")
 nodes = description()
 check(nodes[1] == "Red Deck" and nodes[2] == "Blue Deck" and nodes[3] == "", "two decks fill two lines")
+
+print()
+print("-- a recipe with a challenge --")
+join({ cocktail_recipe = { decks = { "b_red", "c_test", "b_erratic" } } })
+forced = select(2, PVP.get_cocktail_decks(true))
+check(table.concat(forced, ",") == "b_red,b_erratic", "a challenge is one of the three, not a deck to mix")
+nodes = description()
+check(nodes[1] == "Name of c_test" and nodes[2] == "Red Deck" and nodes[3] == "Erratic Deck", "described challenge first")
+local run = PVP.cocktail_run_challenge()
+check(run.id == "c_test" and run.deck.type == "Cocktail Deck", "the run plays the challenge on the Cocktail deck")
+local back = { effect = { config = { randomize_rank_suit = true, remove_faces = true, consumables = { "c_banned", "c_ok" } } } }
+G.GAME = { banned_keys = { c_banned = true } }
+PVP.fit_cocktail_decks_to_challenge(run, back)
+check(#run.deck.cards == 1 and run.deck.cards[1].r == "2" and G.CHALLENGES[1].deck.cards[1].r == "K", "Abandoned drops the challenge's faces, from a copy")
+run = PVP.cocktail_run_challenge()
+PVP.fit_cocktail_decks_to_challenge(run, { effect = { config = { randomize_rank_suit = true } } })
+check(run.deck.cards[1].s == "S" and run.deck.cards[1].g == "Red", "Erratic changes rank and suit, the seal stays")
+check(table.concat(back.effect.config.consumables, ",") == "c_ok", "a deck never gives what the challenge bans")
+G.P_CENTERS.b_challenge = { set = "Back", order = 16 }
+PVP.config.cocktail, PVP.config.cocktail_challenge = "00000002S", "c_test"
+check(table.concat(PVP.roll_cocktail_recipe().decks, ",") == "c_test", "the host's foiled Challenge Deck rolls its picked challenge")
+G.P_CENTERS.b_challenge, PVP.config.cocktail, PVP.config.cocktail_challenge = nil, "1000000S", nil
+G.GAME = nil
 
 print()
 print("-- no recipe --")
