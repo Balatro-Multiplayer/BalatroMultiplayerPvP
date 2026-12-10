@@ -19,12 +19,6 @@ payload = '''local t = PVP.LOBBY.code and create_UIBox_generic_options({contents
                 tab_definition_function = (Galdur and Galdur.config.use) and G.UIDEF.run_setup_option_new_model or G.UIDEF.run_setup_option,
                 tab_definition_function_args = 'New Run'
             },
-            {
-              label = localize('b_challenges'),
-              tab_definition_function = G.UIDEF.challenges,
-              tab_definition_function_args = from_game_over,
-              chosen = false
-            },
         },
         snap_to_nav = true}),
       }},
@@ -68,7 +62,7 @@ times = 1
 target = "functions/UI_definitions.lua"
 pattern = '''G.GAME.viewed_back = Back(get_deck_from_name(G.PROFILES[G.SETTINGS.profile].MEMORY.deck))'''
 position = 'at'
-payload = '''G.GAME.viewed_back = PVP.LOBBY.code and Back(get_deck_from_name(PVP.LOBBY.deck.back)) or Back(get_deck_from_name(G.PROFILES[G.SETTINGS.profile].MEMORY.deck))'''
+payload = '''G.GAME.viewed_back = PVP.LOBBY.code and Back(get_deck_from_name(PVP.setup_view_back or PVP.LOBBY.deck.back)) or Back(get_deck_from_name(G.PROFILES[G.SETTINGS.profile].MEMORY.deck))'''
 match_indent = true
 times = 1
 

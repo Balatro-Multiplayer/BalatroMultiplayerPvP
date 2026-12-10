@@ -34,7 +34,7 @@ local function copy(recipe)
 	for i, key in ipairs(recipe.decks) do
 		decks[i] = key
 	end
-	return { name = recipe.name, decks = decks }
+	return { name = recipe.name, decks = decks, challenge = recipe.challenge }
 end
 
 -- A recipe off the wire if it has the shape, else nil. PVP.receive_cocktail_recipe
@@ -44,11 +44,14 @@ local function wire_recipe(value)
 	if value.random == true then
 		return { name = value.name, random = true, same_every_tile = value.sameEveryTile == true }
 	end
-	if type(value.decks) ~= "table" or #value.decks < 1 then return nil end
-	for _, key in ipairs(value.decks) do
+	if value.challenge ~= nil and type(value.challenge) ~= "string" then return nil end
+	-- A challenge on its own is a recipe; without one it needs a deck.
+	local decks = value.decks or (value.challenge and {})
+	if type(decks) ~= "table" or (#decks < 1 and not value.challenge) then return nil end
+	for _, key in ipairs(decks) do
 		if type(key) ~= "string" then return nil end
 	end
-	return copy(value)
+	return copy({ name = value.name, decks = decks, challenge = value.challenge })
 end
 
 local function roll_random(name)

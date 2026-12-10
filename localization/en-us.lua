@@ -847,6 +847,23 @@ return {
 					"{C:attention}#3#{}",
 				},
 			},
+			b_mp_cocktail_challenge = {
+				name = "Challenge Deck",
+				text = {
+					"Adds {C:red}#1#{}",
+					"{C:inactive}Pick it on the Challenge Deck,",
+					"{C:inactive}one deck left of Cocktail",
+				},
+			},
+			b_mp_cocktail_recipe_challenge = {
+				name = "Cocktail Deck",
+				text = {
+					"Challenge: {C:red}#1#{}",
+					"{C:attention}#2#{}",
+					"{C:attention}#3#{}",
+					"{C:attention}#4#{}",
+				},
+			},
 			b_mp_gradient = {
 				name = "Gradient Deck",
 				text = {
@@ -1739,6 +1756,7 @@ return {
 			k_cocktail_select = "Select deck cards to include them",
 			k_cocktail_shiftclick = "Shift-click to foil, foiled decks will always be selected",
 			k_cocktail_rightclick = "Right-click to select all",
+			k_mp_click_to_select = "Click to Select",
 			k_bans = "Bans",
 			k_reworks = "Reworks",
 			k_edit = "Edit",

@@ -332,7 +332,10 @@ function G.FUNCS.lobby_start_run(e, args)
 	if PVP.LOBBY.deck.back == "Challenge Deck" then
 		challenge = G.CHALLENGES[get_challenge_int_from_id(PVP.LOBBY.deck.challenge)]
 	else
-		G.GAME.viewed_back = MPAPI.back_for_key(PVP.UTILS.get_deck_key_from_name(PVP.LOBBY.deck.back))
+		local key = PVP.UTILS.get_deck_key_from_name(PVP.LOBBY.deck.back)
+		G.GAME.viewed_back = MPAPI.back_for_key(key)
+		-- A Cocktail recipe with a challenge starts as that challenge, on the Cocktail deck.
+		if key == "b_mp_cocktail" then challenge = PVP.cocktail_run_challenge() end
 	end
 
 	G.FUNCS.start_run(e, {

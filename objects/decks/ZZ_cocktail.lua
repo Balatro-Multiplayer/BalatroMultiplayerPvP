@@ -26,6 +26,9 @@ SMODS.Back({
 		local decks, forced = PVP.get_cocktail_decks(true)
 		pseudoshuffle(decks, pseudoseed("mp_cocktail"))
 		local back = G.GAME.selected_back
+		-- A recipe's challenge goes first: the decks build on top of it.
+		local run_challenge = PVP.cocktail_starting_challenge
+		if run_challenge then PVP.apply_cocktail_challenge(run_challenge.mp_cocktail_full, back) end
 
 		local function add_deck(num, deck, sticker)
 			G.GAME.modifiers.mp_cocktail[num] = deck
@@ -99,7 +102,9 @@ SMODS.Back({
 				G.GAME.modifiers.b_aij_patchwork = true
 			end
 		end
-		if PVP.is_layer_active("smallworld") then PVP.apply_fake_back_vouchers(back) end
+		if run_challenge then PVP.fit_cocktail_decks_to_challenge(run_challenge, back) end
+		-- Small World's swap of a banned or owned starting voucher, which a challenge's bans need too.
+		if PVP.is_layer_active("smallworld") or run_challenge then PVP.apply_fake_back_vouchers(back) end
 		back.effect.mp_cocktailed = true
 		if PVP.cocktail_check_edited() then G.GAME.seeded = true end
 	end,
@@ -140,6 +145,7 @@ local sticker_x_pos = {
 	b_mp_gradient = 20,
 	b_mp_heidelberg = 21,
 	b_mp_echodeck = 22,
+	b_challenge = 25,
 }
 
 -- Reject unsupported recipes as a whole: every player must apply the same decks.
@@ -152,11 +158,14 @@ function PVP.receive_cocktail_recipe(recipe)
 	if
 		type(recipe) ~= "table"
 		or type(recipe.decks) ~= "table"
-		or #recipe.decks < 1
+		or (#recipe.decks < 1 and recipe.challenge == nil)
 		or #recipe.decks > 3
 		or (recipe.name ~= nil and type(recipe.name) ~= "string")
+		or (recipe.challenge ~= nil and type(recipe.challenge) ~= "string")
 	then
 		err = "Invalid Cocktail recipe."
+	elseif recipe.challenge and not PVP.find_challenge(recipe.challenge) then
+		err = "Unsupported Cocktail challenge: " .. recipe.challenge
 	else
 		local seen = {}
 		for _, key in ipairs(recipe.decks) do
@@ -177,7 +186,7 @@ function PVP.receive_cocktail_recipe(recipe)
 	for i, key in ipairs(recipe.decks) do
 		decks[i] = key
 	end
-	PVP.LOBBY.deck.cocktail_recipe = { name = recipe.name, decks = decks }
+	PVP.LOBBY.deck.cocktail_recipe = { name = recipe.name, decks = decks, challenge = recipe.challenge }
 	return true
 end
 
@@ -188,16 +197,176 @@ function PVP.cocktail_recipe()
 	for i, key in ipairs(recipe.decks) do
 		decks[i] = key
 	end
-	return { name = recipe.name, decks = decks }
+	return { name = recipe.name, decks = decks, challenge = recipe.challenge }
+end
+
+-- The challenge with this id (G.CHALLENGES holds vanilla's and every mod's), or nil.
+function PVP.find_challenge(id)
+	for _, challenge in ipairs(G.CHALLENGES or {}) do
+		if challenge.id == id then return challenge end
+	end
+	return nil
+end
+
+-- A Cocktail with a challenge: the challenge is the base and the decks build on
+-- top of it. The game applies a challenge after the deck, so the run starts with
+-- a copy that keeps only what the game must still do (starting cards, jokers,
+-- consumables, vouchers) on the Cocktail deck. The Cocktail's apply does the
+-- rest, before its decks: PVP.apply_cocktail_challenge.
+function PVP.cocktail_run_challenge()
+	local recipe = PVP.cocktail_recipe()
+	local challenge = recipe and recipe.challenge and PVP.find_challenge(recipe.challenge)
+	if not challenge then return nil end
+	local deck = { type = G.P_CENTERS.b_mp_cocktail.name }
+	for k, v in pairs(challenge.deck or {}) do
+		if k ~= "type" then deck[k] = v end
+	end
+	-- Abandoned and Erratic change these cards, so they get a copy of their own.
+	if challenge.deck and challenge.deck.cards then
+		deck.cards = {}
+		for i, card in ipairs(challenge.deck.cards) do
+			deck.cards[i] = copy_table(card)
+		end
+	end
+	return {
+		id = challenge.id,
+		name = challenge.name,
+		jokers = challenge.jokers,
+		consumeables = challenge.consumeables,
+		vouchers = challenge.vouchers,
+		deck = deck,
+		mp_cocktail_full = challenge,
+	}
+end
+
+local function resolve(list)
+	if type(list) == "function" then return list() end
+	return list or {}
+end
+
+-- The challenge's rules and bans, as Game:start_run applies them. A rule that
+-- sets a starting value (hands, joker slots, ...) replaces the base game's value
+-- and keeps what the stake has already changed.
+function PVP.apply_cocktail_challenge(challenge, back)
+	local game = G.GAME
+	game.modifiers.mp_cocktail_challenge = challenge.id
+	local rules = challenge.rules or {}
+	local base = get_starting_params()
+	for _, v in ipairs(rules.modifiers or {}) do
+		local now, default = game.starting_params[v.id], base[v.id]
+		if type(now) == "number" and type(default) == "number" and type(v.value) == "number" then
+			game.starting_params[v.id] = v.value + (now - default)
+		else
+			game.starting_params[v.id] = v.value
+		end
+	end
+	for _, v in ipairs(rules.custom or {}) do
+		if v.id == "no_reward" then
+			game.modifiers.no_blind_reward = game.modifiers.no_blind_reward or {}
+			game.modifiers.no_blind_reward.Small = true
+			game.modifiers.no_blind_reward.Big = true
+			game.modifiers.no_blind_reward.Boss = true
+		elseif v.id == "no_reward_specific" then
+			game.modifiers.no_blind_reward = game.modifiers.no_blind_reward or {}
+			game.modifiers.no_blind_reward[v.value] = true
+		elseif v.value then
+			game.modifiers[v.id] = v.value
+		elseif v.id == "no_shop_jokers" then
+			game.joker_rate = 0
+		else
+			game.modifiers[v.id] = true
+		end
+	end
+	local restrictions = challenge.restrictions or {}
+	for _, list in ipairs({ "banned_cards", "banned_tags", "banned_other" }) do
+		for _, v in ipairs(resolve(restrictions[list])) do
+			game.banned_keys[v.id] = true
+			for _, id in ipairs(v.ids or {}) do
+				game.banned_keys[id] = true
+			end
+		end
+	end
+	-- A mod challenge's own setup. Some repaint the deck; the Cocktail keeps its look.
+	if type(challenge.apply) == "function" then
+		local atlas, pos = back.atlas, back.pos
+		challenge:apply()
+		back.atlas, back.pos = atlas, pos
+	end
+end
+
+-- After the decks: a deck never hands out what the challenge bans, and the
+-- challenge's own starting cards go through Abandoned and Erratic. Erratic
+-- changes a card's rank and suit only; its enhancement, edition and seal stay.
+function PVP.fit_cocktail_decks_to_challenge(run_challenge, back)
+	local config = back.effect.config
+	if config.consumables then
+		local kept = {}
+		for _, key in ipairs(config.consumables) do
+			if not G.GAME.banned_keys[key] then kept[#kept + 1] = key end
+		end
+		config.consumables = kept
+	end
+	local cards = run_challenge.deck.cards
+	if not cards then return end
+	if config.remove_faces then
+		local kept = {}
+		for _, card in ipairs(cards) do
+			if card.r ~= "J" and card.r ~= "Q" and card.r ~= "K" then kept[#kept + 1] = card end
+		end
+		run_challenge.deck.cards = kept
+		cards = kept
+	end
+	if config.randomize_rank_suit then
+		for _, card in ipairs(cards) do
+			local _, key = pseudorandom_element(G.P_CARDS, pseudoseed("erratic"))
+			card.s, card.r = key:sub(1, 1), key:sub(3, 3)
+		end
+	end
+end
+
+-- The run a Cocktail challenge starts with, while it is starting (set by the
+-- lobby's run start, read by the Cocktail's apply).
+PVP.cocktail_starting_challenge = nil
+
+-- The game's challenge tab (the run info) shows the whole challenge, not the
+-- copy the run started with.
+if Game then
+	local start_run_ref = Game.start_run
+	function Game:start_run(args)
+		local run_challenge = args and args.challenge
+		local full = run_challenge and run_challenge.mp_cocktail_full
+		PVP.cocktail_starting_challenge = full and run_challenge or nil
+		local ret = start_run_ref(self, args)
+		PVP.cocktail_starting_challenge = nil
+		if full and not (args and args.savetext) and self.GAME then self.GAME.challenge_tab = full end
+		return ret
+	end
+end
+
+-- The challenge last picked on the Challenge Deck, if the game still offers it.
+function PVP.cocktail_picked_challenge()
+	local id = PVP.config and PVP.config.cocktail_challenge
+	if type(id) ~= "string" or id == "" then return nil end
+	for _, challenge in ipairs(PVP.pickable_challenges()) do
+		if challenge.id == id then return id end
+	end
+	return nil
+end
+
+function PVP.set_cocktail_challenge(id)
+	PVP.config.cocktail_challenge = id or ""
+	SMODS.save_mod_config(PVP)
 end
 
 local roll = PVP.new_rng()
 
 -- Private lobbies share the host's forced decks plus random picks, up to three.
+-- The Challenge Deck's slot is the challenge picked on it.
 function PVP.roll_cocktail_recipe()
 	local pool, decks = {}, {}
+	local challenge = PVP.cocktail_picked_challenge()
 	for i, key in ipairs(PVP.get_cocktail_decks()) do
-		local pos = PVP.cocktail_cfg_readpos(i)
+		local pos = (key ~= "b_challenge" or challenge) and PVP.cocktail_cfg_readpos(i)
 		if pos == "2" and #decks < 3 then
 			decks[#decks + 1] = key
 		elseif pos == "1" then
@@ -206,6 +375,9 @@ function PVP.roll_cocktail_recipe()
 	end
 	while #decks < 3 and #pool > 0 do
 		decks[#decks + 1] = table.remove(pool, roll(#pool))
+	end
+	for i, key in ipairs(decks) do
+		if key == "b_challenge" then table.remove(decks, i) return { decks = decks, challenge = challenge } end
 	end
 	if #decks == 0 then return nil end
 	return { decks = decks }
@@ -224,6 +396,8 @@ function PVP.get_cocktail_decks(cull)
 	table.sort(ret, function(a, b)
 		return G.P_CENTERS[a].order < G.P_CENTERS[b].order
 	end)
+	-- The picker's last entry: the challenge picked on the Challenge Deck. Never a deck to play.
+	if cull == nil and G.P_CENTERS.b_challenge then ret[#ret + 1] = "b_challenge" end
 	if cull then
 		local _ret = {}
 		for i, v in ipairs(ret) do
@@ -267,7 +441,22 @@ local click_ref = Card.click
 function Card:click() -- i'd rather deal with the cardarea but this is fine i suppose
 	click_ref(self)
 	if G.STAGE == G.STAGES.MAIN_MENU then
-		if is_cocktail_select(self) then
+		-- The decks inside the picker are face down too; only the deck select's opens it.
+		if is_cocktail_select(self) and not self.mp_cocktail_select then PVP.open_cocktail_menu() end
+	end
+end
+
+-- Back from the picker: the deck select, on the Cocktail (a lobby's deck select
+-- would otherwise show the lobby's deck).
+G.FUNCS.mp_cocktail_picker_back = function(e)
+	if not PVP.LOBBY.code then return G.FUNCS.setup_run(e) end
+	PVP.open_deck_select(G.P_CENTERS.b_mp_cocktail.name)
+end
+
+-- The Cocktail picker: every deck it can mix, then the Challenge Deck.
+function PVP.open_cocktail_menu()
+	do
+		do
 			-- boilerplate robbed from cryptid's decaying corpse
 			if G.cocktail_select then
 				for i = 1, #G.cocktail_select do
@@ -320,7 +509,7 @@ function Card:click() -- i'd rather deal with the cardarea but this is fine i su
 				}
 			end
 			local t = create_UIBox_generic_options({
-				back_func = "setup_run",
+				back_func = "mp_cocktail_picker_back",
 				snap_back = true,
 				contents = {
 					{
@@ -474,6 +663,10 @@ end
 -- A base-game deck's description numbers, as Back:generate_UI fills them (it needs a live Back).
 local function base_deck_vars(center)
 	local name = center.name
+	if name == "Challenge Deck" then
+		local id = PVP.cocktail_picked_challenge()
+		return { id and localize(id, "challenge_names") or localize("k_none") }
+	end
 	if name == "Blue Deck" then return { center.config.hands } end
 	if name == "Red Deck" then return { center.config.discards } end
 	if name == "Yellow Deck" then return { center.config.dollars } end
@@ -505,6 +698,7 @@ local generate_card_ui_ref = generate_card_ui
 function generate_card_ui(_c, full_UI_table, specific_vars, card_type, badges, hide_desc, main_start, main_end, card)
 	if card and card.mp_cocktail_select then
 		_c = G.P_CENTERS[card.mp_cocktail_select]
+		if _c.key == "b_challenge" then _c = setmetatable({ key = "b_mp_cocktail_challenge" }, { __index = _c }) end
 		-- A modded deck's generate_ui fills its own description. For a base-game deck the base call
 		-- reads _c.vars if it draws a Back at all (older Steamodded does not), so draw it here only when
 		-- it drew nothing. The shared center stays as is.
@@ -713,6 +907,11 @@ function localize(args, misc_cat)
 				local deck = recipe.decks[i]
 				mix.vars[i] = deck and localize({ type = "name_text", set = "Back", key = deck }) or ""
 			end
+			-- A challenge heads the list (the decks build on it).
+			if recipe.challenge then
+				mix.key = "b_mp_cocktail_recipe_challenge"
+				table.insert(mix.vars, 1, localize_ref(recipe.challenge, "challenge_names"))
+			end
 			return localize_ref(mix, misc_cat)
 		end
 		local ret = localize_ref(args, misc_cat)
@@ -738,8 +937,14 @@ SMODS.DrawStep({
 	func = function(self)
 		if G.STAGE == G.STAGES.RUN and G.GAME and G.GAME.modifiers and G.GAME.modifiers.mp_cocktail_sticker then
 			if self.area and self.area.config.type == "deck" then
-				for i, v in ipairs(G.GAME.modifiers.mp_cocktail_sticker) do
-					local num = math.min(i, 3)
+				-- A challenge's badge comes first (the decks build on it).
+				local badges = {}
+				if G.GAME.modifiers.mp_cocktail_challenge then badges[1] = "b_challenge" end
+				for _, v in ipairs(G.GAME.modifiers.mp_cocktail_sticker) do
+					badges[#badges + 1] = v
+				end
+				for i, v in ipairs(badges) do
+					local num = math.min(i, 4)
 					local key = "mp_cocktail_" .. v .. num
 					if not G.shared_stickers[key] then
 						G.shared_stickers[key] = Sprite(

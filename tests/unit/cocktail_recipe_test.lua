@@ -54,6 +54,7 @@ PVP = {
 	PVP_GAMEMODES = { pvp_nemesis = { ruleset = "ruleset_mp_expanded", gamemode = "gamemode_mp_attrition" } },
 }
 G = {
+	FUNCS = {},
 	E_MANAGER = { add_event = noop },
 	P_CENTERS = {
 		b_red = { set = "Back", order = 1 },
