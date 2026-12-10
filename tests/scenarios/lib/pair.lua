@@ -16,6 +16,28 @@ assert(listed and dir, "pair scenarios run under scripts/run_pair.sh")
 
 local P = { role = role, roles = roles }
 
+-- Tile the windows so a person can watch: role i of n gets the i-th vertical strip of the
+-- screen (host left, guest right for a pair). BMP_NO_TILE=1 leaves the window alone.
+if os.getenv("BMP_NO_TILE") ~= "1" then
+	pcall(function()
+		local index = 1
+		for i, name in ipairs(roles) do
+			if name == role then index = i end
+		end
+		local _, _, flags = love.window.getMode()
+		local width, height = love.window.getDesktopDimensions(flags.display)
+		local strip = math.floor(width / #roles)
+		love.window.updateMode(strip, height - 60, {
+			fullscreen = false,
+			borderless = false,
+			resizable = true,
+			x = (index - 1) * strip,
+			y = 30,
+		})
+		if love.resize then love.resize(love.graphics.getDimensions()) end
+	end)
+end
+
 local function path(name)
 	return dir .. "/" .. name
 end
@@ -126,7 +148,22 @@ function P.lobby(gamemode, configure)
 			end,
 			timeout = 20,
 			run = function()
-				if configure then configure(PVP.LOBBY.config) end
+				if configure then
+					local config = PVP.LOBBY.config
+					configure(config)
+					-- Lobby settings are rebuilt from the player's choices, so a value written
+					-- straight into config is lost. Record each edited setting as a choice.
+					if PVP.LOBBY_SETTINGS and PVP.resolve_current_lobby_settings then
+						PVP.LOBBY.setting_choices = PVP.LOBBY.setting_choices or {}
+						for _, setting in ipairs(PVP.LOBBY_SETTINGS) do
+							PVP.LOBBY.setting_choices[setting.key] = PVP.lobby_setting_get(setting, config)
+						end
+						PVP.resolve_current_lobby_settings()
+						P.note(("lobby config: pvp_start_round=%s timer=%s timer_base_seconds=%s"):format(
+							tostring(config.pvp_start_round), tostring(config.timer), tostring(config.timer_base_seconds)
+						))
+					end
+				end
 				lobby():set_metadata(PVP.pvp_lobby_metadata(gamemode, PVP.LobbyAccess.PRIVATE))
 				P.put("lobby", lobby().code)
 			end,
@@ -257,6 +294,23 @@ local function find_button(id)
 	end
 end
 
+-- The shop's own setup (Game:update_shop) ends with an event that waits for the
+-- shop to finish sliding in, then reads G.shop. Next Round's toggle_shop removes
+-- G.shop, so a click before that event runs crashes the game ("attempt to index
+-- field 'shop'"). Its button exists from the first frame; a player can't reach it
+-- that soon, a script can. Click only once the shop has stood still for a moment.
+local shop_settled_at
+local function shop_settled()
+	local shop = G.shop
+	if not (shop and shop.alignment.offset.y == -5.3 and math.abs(shop.T.y - shop.VT.y) < 0.05) then
+		shop_settled_at = nil
+		return false
+	end
+	shop_settled_at = shop_settled_at or love.timer.getTime()
+	return love.timer.getTime() - shop_settled_at >= 1.5
+end
+P.shop_settled = shop_settled
+
 -- From round eval: cash out and leave the shop, until the next blind select or
 -- until stop() (e.g. an overlay that gates the shop).
 function P.next_round(stop)
@@ -266,7 +320,7 @@ function P.next_round(stop)
 			if stop and stop() then return true end
 			if not G.CONTROLLER.locked then
 				local button = G.STATE == G.STATES.ROUND_EVAL and find_button("cash_out_button")
-					or G.STATE == G.STATES.SHOP and find_button("next_round_button")
+					or G.STATE == G.STATES.SHOP and shop_settled() and find_button("next_round_button")
 				if button then button:click() end
 			end
 			return G.STATE == G.STATES.BLIND_SELECT and G.blind_select_opts ~= nil
