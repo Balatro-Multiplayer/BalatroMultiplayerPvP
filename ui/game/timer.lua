@@ -323,6 +323,7 @@ local gameUpdateRef = Game.update
 ---@diagnostic disable-next-line: duplicate-set-field
 function Game:update(dt)
 	gameUpdateRef(self, dt)
+	PVP.PvPTimeout.update()
 
 	-- If I let timer tick only when we're in PVP context
 	-- then big jump of dt will happend between state changes.
@@ -370,6 +371,8 @@ function Game:update(dt)
 		if not PVP.GAME.nemesis_timer_started then return end
         if G.GAME.current_round.hands_left <= 0 then return end
 		if G.STATE == G.STATES.NEW_ROUND or G.STATE == G.STATES.ROUND_EVAL then return end
+		-- Not while the player's own hand plays out, even with a menu open (lib/pvp_timeout.lua).
+		if PVP.GAME.pvp_hand_resolving then return end
 		should_check_animations = true
 	elseif is_pressure_timer then
         -- Pressure timer: tick from the start of a game, stop when reached pvp (unless timered) or animations, not in pvp blind
@@ -416,10 +419,10 @@ function Game:update(dt)
 
 	if PVP.GAME.timer == 0 then
 		PVP.GAME.timer_consumed = true
-        -- PvP timer: end PvP immediately as a loss (only when timered by opponent)
+        -- PvP timer: play a random card as a hand (only when timered by opponent)
         if is_pvp_timer then
             if PVP.GAME.nemesis_timer_started then
-                PVP.ACTIONS.fail_pvp_timer()
+                PVP.PvPTimeout.on_run_out()
             end
         -- Old, No-animations: lose a live when timered by opponent
         -- Pressure timers: lose a live regardless
@@ -500,6 +503,8 @@ function G.FUNCS.play_cards_from_highlighted(...)
 	if G.play and G.play.cards[1] then
 		return
 	end
+	-- A hand played after a PvP timer run-out answers it (lib/pvp_timeout.lua).
+	PVP.PvPTimeout.on_hand_played()
 	if PVP.LOBBY.code and PVP.LOBBY.config.timer and not PVP.GAME.timer_consumed then
 		if PVP.is_pvp_boss() then
 			-- PvP timer: Increment timer when hand is played during pvp
