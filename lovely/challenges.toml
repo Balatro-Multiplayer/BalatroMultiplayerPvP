@@ -29,3 +29,21 @@ payload = '''
 elseif v.id == 'mp_ante_scaling' then
 	self.GAME.starting_params.ante_scaling = v.value'''
 match_indent = true
+
+# A Cocktail with a challenge: the game sets the challenge up first, then the
+# Cocktail's decks build on top of it.
+[[patches]]
+[patches.pattern]
+target = "game.lua"
+pattern = "self.GAME.selected_back:apply_to_run()"
+position = "at"
+payload = "local mp_challenge_first = args.challenge and self.GAME.selected_back.effect.center.key == 'b_mp_cocktail'\nif not mp_challenge_first then self.GAME.selected_back:apply_to_run() end"
+match_indent = true
+
+[[patches]]
+[patches.pattern]
+target = "game.lua"
+pattern = "self.GAME.round_resets.hands = self.GAME.starting_params.hands"
+position = "before"
+payload = "if mp_challenge_first then self.GAME.selected_back:apply_to_run() end"
+match_indent = true
