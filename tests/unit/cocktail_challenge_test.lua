@@ -158,7 +158,7 @@ local function play(recipe)
 end
 
 print("-- the run's copy of the challenge --")
-local run = play({ decks = { "b_red" }, challenge = "c_test" })
+local run = play({ decks = { "c_test", "b_red" } })
 check(run and run.id == "c_test", "the run starts as the recipe's challenge")
 check(run.rules == nil and run.restrictions == nil and run.apply == nil, "without the parts the Cocktail applies itself")
 check(run.jokers[1].id == "j_egg", "keeping its starting jokers")
@@ -183,28 +183,28 @@ check(G.GAME.selected_back.atlas == "mp_decks" and G.GAME.selected_back.pos.x ==
 check(G.GAME.selected_back.effect.config.discards == 1, "the decks still apply on top")
 
 -- A stake that changed a value the challenge sets: the change stays.
-PVP.LOBBY.deck.cocktail_recipe = { decks = {}, challenge = "c_test" }
+PVP.LOBBY.deck.cocktail_recipe = { decks = { "c_test" } }
 G.GAME.starting_params = { hands = 3, discards = 3, hand_size = 8, joker_slots = 5, dollars = 4 }
 PVP.apply_cocktail_challenge(G.CHALLENGES[1], G.GAME.selected_back)
 check(G.GAME.starting_params.hands == 0, "a stake's -1 hand still counts against the challenge's 1")
 
 print()
 print("-- decks fit the challenge --")
-play({ decks = { "b_magic" }, challenge = "c_test" })
+play({ decks = { "c_test", "b_magic" } })
 check(#G.GAME.selected_back.effect.config.consumables == 0, "a deck's banned starting consumables are not given")
 check(G.GAME.selected_back.effect.config.vouchers[1] == "v_crystal_ball", "its other gifts are")
 
-run = play({ decks = { "b_abandoned" }, challenge = "c_test" })
+run = play({ decks = { "c_test", "b_abandoned" } })
 check(#started.cards == 1 and started.cards[1].r == "5", "Abandoned takes the face cards out of the challenge's cards")
 
-run = play({ decks = { "b_erratic" }, challenge = "c_test" })
+run = play({ decks = { "c_test", "b_erratic" } })
 local card = started.cards[2]
 check(card.s == "S" and card.r == "A", "Erratic changes rank and suit")
 check(card.e == "m_glass" and card.g == "Red", "but the card keeps its enhancement and seal")
 
 print()
 print("-- a challenge on its own --")
-play({ decks = {}, challenge = "c_test" })
+play({ decks = { "c_test" } })
 check(#G.GAME.modifiers.mp_cocktail == 0 and G.GAME.starting_params.hands == 1, "a recipe can be just the challenge")
 PVP.LOBBY.deck.cocktail_recipe = { decks = { "b_red" } }
 check(PVP.cocktail_run_challenge() == nil, "a recipe without one starts no challenge")
@@ -213,7 +213,7 @@ print()
 print("-- the recipe's description --")
 G.CONTROLLER = nil
 local nodes = {}
-PVP.LOBBY.deck.cocktail_recipe = { name = "Weekly", decks = { "b_red" }, challenge = "c_test" }
+PVP.LOBBY.deck.cocktail_recipe = { name = "Weekly", decks = { "b_red", "c_test" } }
 localize({ type = "descriptions", set = "Back", key = "b_mp_cocktail", nodes = nodes, vars = {} })
 check(nodes.key == "b_mp_cocktail_recipe_challenge", "a challenge gets its own description")
 check(nodes.vars[1] == "Name of c_test" and nodes.vars[2] == "b_red" and nodes.vars[3] == "", "the challenge first, then the decks")
@@ -222,24 +222,12 @@ print()
 print("-- recipes off the wire --")
 PVP.pvp_leave_lobby = noop
 PVP.UI = { UTILS = { overlay_message = noop } }
-check(PVP.receive_cocktail_recipe({ decks = {}, challenge = "c_test" }), "a challenge with no decks is a recipe")
-check(PVP.LOBBY.deck.cocktail_recipe.challenge == "c_test", "and keeps the challenge")
-check(not PVP.receive_cocktail_recipe({ decks = { "b_red" }, challenge = "c_missing" }), "an unknown challenge is refused")
-check(not PVP.receive_cocktail_recipe({ decks = { "b_red" }, challenge = 5 }), "so is a challenge that is not an id")
-check(not PVP.receive_cocktail_recipe({ decks = {} }), "no decks and no challenge is no recipe")
-check(PVP.receive_cocktail_recipe({ decks = { "b_red", "b_magic" }, challenge = "c_test" }), "a challenge and two decks is a recipe")
-check(not PVP.receive_cocktail_recipe({ decks = { "b_red", "b_magic", "b_erratic" }, challenge = "c_test" }), "a challenge takes a deck's place, so not three more")
-
-MPAPI = {}
-PVP.LobbyAccess = { RANKED = "ranked", CASUAL = "casual" }
-dofile("lib/matchmaking_policy.lua")
-local Policy = PVP.MatchmakingPolicy
-Policy._set_server_recipe({ name = "Weekly", challenge = "c_test" })
-local recipe = Policy.cocktail_recipe("ranked")
-check(recipe.name == "Weekly" and recipe.challenge == "c_test" and #recipe.decks == 0, "the server can send just a challenge")
-Policy._set_server_recipe({ name = "Weekly", decks = { "b_red" }, challenge = "c_test" })
-recipe = Policy.cocktail_recipe("ranked")
-check(recipe.decks[1] == "b_red" and recipe.challenge == "c_test", "or a challenge with decks")
+check(PVP.receive_cocktail_recipe({ decks = { "c_test" } }), "a challenge alone is a recipe")
+check(PVP.receive_cocktail_recipe({ decks = { "c_test", "b_red", "b_magic" } }), "a challenge stands in for one of the three decks")
+check(PVP.cocktail_recipe().decks[1] == "c_test", "and is kept as sent")
+check(not PVP.receive_cocktail_recipe({ decks = { "c_test", "b_red", "b_magic", "b_erratic" } }), "so not three more")
+check(not PVP.receive_cocktail_recipe({ decks = { "c_test", "c_test" } }), "only one challenge")
+check(not PVP.receive_cocktail_recipe({ decks = { "b_red", "c_missing" } }), "an unknown challenge is refused")
 
 print()
 print("-- the host's own challenge pick --")
@@ -266,18 +254,18 @@ PVP.config.cocktail = "00002H"
 check(PVP.roll_cocktail_recipe() == nil, "with nothing picked, the Challenge Deck adds nothing")
 PVP.set_cocktail_challenge("c_test")
 local rolled = PVP.roll_cocktail_recipe()
-check(rolled and #rolled.decks == 0 and rolled.challenge == "c_test", "a foiled Challenge Deck alone rolls its challenge")
+check(rolled and #rolled.decks == 1 and rolled.decks[1] == "c_test", "a foiled Challenge Deck alone rolls its challenge")
 PVP.config.cocktail = "20002H"
 rolled = PVP.roll_cocktail_recipe()
-check(rolled.decks[1] == "b_red" and #rolled.decks == 1 and rolled.challenge == "c_test", "the challenge rides along with the decks")
+check(rolled.decks[1] == "b_red" and rolled.decks[2] == "c_test" and #rolled.decks == 2, "the challenge rides along with the decks")
 check(PVP.receive_cocktail_recipe(rolled), "and the guests accept that recipe")
 PVP.config.cocktail = "22222H"
 rolled = PVP.roll_cocktail_recipe()
-check(#rolled.decks == 3 and rolled.challenge == nil, "it takes one of the three slots like a deck")
+check(#rolled.decks == 3 and rolled.decks[3] ~= "c_test", "it takes one of the three slots like a deck")
 PVP.config.cocktail = "00001H"
-check(PVP.roll_cocktail_recipe().challenge == "c_test", "selected, it is one of the random picks")
+check(PVP.roll_cocktail_recipe().decks[1] == "c_test", "selected, it is one of the random picks")
 PVP.config.cocktail = "11110H"
-check(PVP.roll_cocktail_recipe().challenge == nil, "left out, it is never rolled")
+check(not table.concat(PVP.roll_cocktail_recipe().decks, ","):find("c_test"), "left out, it is never rolled")
 
 print()
 print("-- picking on the Challenge Deck, including in the Cocktail --")

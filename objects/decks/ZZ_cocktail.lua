@@ -158,19 +158,19 @@ function PVP.receive_cocktail_recipe(recipe)
 	if
 		type(recipe) ~= "table"
 		or type(recipe.decks) ~= "table"
-		or (#recipe.decks < 1 and recipe.challenge == nil)
-		or #recipe.decks + (recipe.challenge and 1 or 0) > 3 -- a challenge takes a deck's place
+		or #recipe.decks < 1
+		or #recipe.decks > 3
 		or (recipe.name ~= nil and type(recipe.name) ~= "string")
-		or (recipe.challenge ~= nil and type(recipe.challenge) ~= "string")
 	then
 		err = "Invalid Cocktail recipe."
-	elseif recipe.challenge and not PVP.find_challenge(recipe.challenge) then
-		err = "Unsupported Cocktail challenge: " .. recipe.challenge
 	else
 		local seen = {}
 		for _, key in ipairs(recipe.decks) do
 			local center = G.P_CENTERS[key]
-			if not center or center.set ~= "Back" or key == "b_mp_cocktail" or seen[key] then
+			-- One challenge may stand in for a deck.
+			if not center and not seen.challenge and PVP.find_challenge(key) then
+				seen.challenge = true
+			elseif not center or center.set ~= "Back" or key == "b_mp_cocktail" or seen[key] then
 				err = "Unsupported Cocktail deck: " .. tostring(key)
 				break
 			end
@@ -186,7 +186,7 @@ function PVP.receive_cocktail_recipe(recipe)
 	for i, key in ipairs(recipe.decks) do
 		decks[i] = key
 	end
-	PVP.LOBBY.deck.cocktail_recipe = { name = recipe.name, decks = decks, challenge = recipe.challenge }
+	PVP.LOBBY.deck.cocktail_recipe = { name = recipe.name, decks = decks }
 	return true
 end
 
@@ -197,7 +197,20 @@ function PVP.cocktail_recipe()
 	for i, key in ipairs(recipe.decks) do
 		decks[i] = key
 	end
-	return { name = recipe.name, decks = decks, challenge = recipe.challenge }
+	return { name = recipe.name, decks = decks }
+end
+
+-- A recipe's decks, and the challenge id its deck list may hold.
+function PVP.split_cocktail_recipe(recipe)
+	local decks, challenge = {}, nil
+	for _, key in ipairs(recipe.decks) do
+		if G.P_CENTERS[key] then
+			decks[#decks + 1] = key
+		else
+			challenge = key
+		end
+	end
+	return decks, challenge
 end
 
 -- The challenge with this id (G.CHALLENGES holds vanilla's and every mod's), or nil.
@@ -215,7 +228,7 @@ end
 -- rest, before its decks: PVP.apply_cocktail_challenge.
 function PVP.cocktail_run_challenge()
 	local recipe = PVP.cocktail_recipe()
-	local challenge = recipe and recipe.challenge and PVP.find_challenge(recipe.challenge)
+	local challenge = recipe and PVP.find_challenge(select(2, PVP.split_cocktail_recipe(recipe)))
 	if not challenge then return nil end
 	local deck = { type = G.P_CENTERS.b_mp_cocktail.name }
 	for k, v in pairs(challenge.deck or {}) do
@@ -361,12 +374,13 @@ end
 local roll = PVP.new_rng()
 
 -- Private lobbies share the host's forced decks plus random picks, up to three.
--- The Challenge Deck's slot is the challenge picked on it.
+-- The Challenge Deck's slot holds the challenge picked on it.
 function PVP.roll_cocktail_recipe()
 	local pool, decks = {}, {}
 	local challenge = PVP.cocktail_picked_challenge()
 	for i, key in ipairs(PVP.get_cocktail_decks()) do
 		local pos = (key ~= "b_challenge" or challenge) and PVP.cocktail_cfg_readpos(i)
+		if key == "b_challenge" then key = challenge end
 		if pos == "2" and #decks < 3 then
 			decks[#decks + 1] = key
 		elseif pos == "1" then
@@ -376,16 +390,13 @@ function PVP.roll_cocktail_recipe()
 	while #decks < 3 and #pool > 0 do
 		decks[#decks + 1] = table.remove(pool, roll(#pool))
 	end
-	for i, key in ipairs(decks) do
-		if key == "b_challenge" then table.remove(decks, i) return { decks = decks, challenge = challenge } end
-	end
 	if #decks == 0 then return nil end
 	return { decks = decks }
 end
 
 function PVP.get_cocktail_decks(cull)
 	local recipe = cull and PVP.cocktail_recipe()
-	if recipe then return {}, recipe.decks end
+	if recipe then return {}, (PVP.split_cocktail_recipe(recipe)) end
 	local ret = {}
 	local forced = {}
 	for k, v in pairs(G.P_CENTERS) do
@@ -901,16 +912,17 @@ function localize(args, misc_cat)
 			for k, v in pairs(args) do
 				mix[k] = v
 			end
+			local decks, challenge = PVP.split_cocktail_recipe(recipe)
 			mix.key = "b_mp_cocktail_recipe"
 			mix.vars = {}
 			for i = 1, 3 do
-				local deck = recipe.decks[i]
+				local deck = decks[i]
 				mix.vars[i] = deck and localize({ type = "name_text", set = "Back", key = deck }) or ""
 			end
 			-- A challenge heads the list (the decks build on it).
-			if recipe.challenge then
+			if challenge then
 				mix.key = "b_mp_cocktail_recipe_challenge"
-				table.insert(mix.vars, 1, localize_ref(recipe.challenge, "challenge_names"))
+				table.insert(mix.vars, 1, localize_ref(challenge, "challenge_names"))
 			end
 			return localize_ref(mix, misc_cat)
 		end
