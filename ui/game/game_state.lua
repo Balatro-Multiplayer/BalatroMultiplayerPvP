@@ -12,7 +12,7 @@ function Game:update_draw_to_hand(dt)
 		then
 			if PVP.is_pvp_boss() then
 				PVP.GAME.pincher_unlock = true
-				G.after_pvp = true -- i can't find a reasonable way to detect end of pvp (for pizza) so i'm doing something strange instead
+				PVP.GAME.in_pvp_blind = true -- cleared at the end of the round (overrides/game.lua)
 
 				if PVP.GAME.asteroids > 0 then -- launch asteroids, messy event garbage
 					delay(0.8)
