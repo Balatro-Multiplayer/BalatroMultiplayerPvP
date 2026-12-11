@@ -18,8 +18,10 @@ end
 
 return P.steps(
 	P.connect(),
-	P.lobby(PVP.GamemodeKey.PVP_NEMESIS, function(config)
-		config.starting_lives = 1
+	P.lobby(PVP.GamemodeKey.PVP_NEMESIS, function()
+		PVP.LOBBY.setting_choices = PVP.LOBBY.setting_choices or {}
+		PVP.LOBBY.setting_choices.starting_lives = 1
+		PVP.resolve_current_lobby_settings()
 	end),
 	P.sync("in_lobby"),
 	P.start(),
@@ -94,7 +96,7 @@ return P.steps(
 	P.only("guest", {
 		wait = 1,
 		run = function()
-			G.FUNCS.exit_overlay_menu()
+			assert(overlay_button("exit_overlay_menu")):click()
 		end,
 	}),
 	P.only("guest", {
