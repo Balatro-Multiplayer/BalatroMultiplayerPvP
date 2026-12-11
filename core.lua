@@ -291,6 +291,9 @@ function PVP.reset_game_states()
 		pincher_unlock = false,
 		asteroids = 0,
 		pizza_discards = 0,
+		-- Pizza discards sent by the Nemesis while we were still in the PvP blind (overrides/game.lua).
+		pizza_pending = 0,
+		in_pvp_blind = false,
 		disable_live_and_timer_hud = false,
 		timers_forgiven = 0,
 		stats = {
