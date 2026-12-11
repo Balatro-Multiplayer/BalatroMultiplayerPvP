@@ -29,7 +29,8 @@ G.FUNCS.mp_pvp_forfeit = function()
 		PVP.UI.show_contest_modal()
 		return
 	end
-	PVP.pvp_forfeit()
+	-- Forfeiting ends the match and cannot be undone: confirm first.
+	PVP.UI.show_confirm("forfeit")
 end
 
 -- Seed change is only offered for the first few minutes of a run.

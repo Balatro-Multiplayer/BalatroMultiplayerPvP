@@ -69,10 +69,15 @@ function FN.PRE.start_new_coroutine()
 end
 
 -- Preview is a PvP feature: switched on, it still only runs inside a PvP
--- session, never in a vanilla run or another mod's game (an SPDRN race,
--- where racers without it would be at a disadvantage).
+-- session, never in another mod's game (an SPDRN race, where racers without
+-- it would be at a disadvantage). The singleplayer toggle additionally allows
+-- it in a plain run: no lobby, no queue, and no other mod engaged.
 function FN.PRE.in_play()
-    return PVP.INTEGRATIONS.Preview and PVP.in_session()
+    if not PVP.INTEGRATIONS.Preview then return false end
+    if PVP.in_session() then return true end
+    return PVP.config.preview_in_singleplayer == true
+        and MPAPI.get_current_lobby() == nil
+        and MPAPI.get_busy_mod() == nil
 end
 
 function FN.PRE.stop_current_coroutine(no_interrupt)

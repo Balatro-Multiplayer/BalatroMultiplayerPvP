@@ -35,6 +35,82 @@ local function capture_local_jokers()
 	return jokers
 end
 
+-- The whole joker area as one encoded string (G.jokers:save(), the same payload
+-- the 0.5.5 end-game jokers message sent). Unlike the plain list above it keeps
+-- everything a card carries -- editions, every sticker, the perishable tally --
+-- and the area's real slot limit. Nil when there is nothing usable to send.
+local function capture_local_jokers_save()
+	if not (G.jokers and G.jokers.cards) then
+		return nil
+	end
+	local ok, encoded = pcall(function()
+		return MPAPI.encode(G.jokers:save())
+	end)
+	if not ok or type(encoded) ~= "string" then
+		PVP.match_log("debug", "Failed to encode end game jokers: " .. tostring(encoded))
+		return nil
+	end
+	if #encoded > MPAPI.MAX_ENCODED_BYTES then
+		-- MPAPI.decode would refuse it on the other side anyway.
+		PVP.match_log("debug", string.format("End game jokers too large to send (%d bytes)", #encoded))
+		return nil
+	end
+	return encoded
+end
+
+-- The server drops an action whose params pass 16 KiB, which would lose the whole
+-- result. Stay under that with room for JSON escaping; past it the saved joker
+-- area is left out and receivers fall back to the plain `jokers` list.
+local MAX_ACTION_PARAMS_BYTES = 14 * 1024
+
+local function fit_to_server_cap(params)
+	if not params.jokers_save then
+		return params
+	end
+	local ok, encoded = pcall(function()
+		return require("json").encode(params)
+	end)
+	if ok and type(encoded) == "string" and #encoded <= MAX_ACTION_PARAMS_BYTES then
+		return params
+	end
+	PVP.match_log("debug", "End game jokers save left out: payload would pass the server cap")
+	params.jokers_save = nil
+	return params
+end
+
+-- Fills `area` from a collected result: the saved joker area when there is one,
+-- else the plain list an older client sends. Cards are marked as never added to
+-- the deck first so clearing or replacing them can't run their removal effects
+-- (a negative joker would otherwise shrink the real joker slots).
+function PVP.rebuild_result_jokers_area(area, result)
+	if not area then
+		return
+	end
+	MPAPI.rebuild_jokers_area(area, nil)
+	if not result then
+		return
+	end
+	if result.jokers_save then
+		local save, err = MPAPI.decode(result.jokers_save)
+		local ok = save ~= nil
+		if ok then
+			ok, err = pcall(area.load, area, save)
+		end
+		if ok then
+			for _, card in ipairs(area.cards or {}) do
+				card.added_to_deck = false
+			end
+			return
+		end
+		PVP.match_log("debug", "Failed to load end game jokers: " .. tostring(err))
+		for _, card in ipairs(area.cards or {}) do
+			card.added_to_deck = false
+		end
+		MPAPI.rebuild_jokers_area(area, nil)
+	end
+	MPAPI.rebuild_jokers_area(area, result.jokers)
+end
+
 -- Called once, when this client's own match involvement ends (win or loss --
 -- see action_win_game/action_lose_game in networking/action_handlers.lua).
 -- `on_delivered` (optional) runs once the server has relayed the roster back to
@@ -47,12 +123,14 @@ function PVP.report_roster_result(on_delivered)
 		return
 	end
 	local jokers = capture_local_jokers()
+	local jokers_save = capture_local_jokers_save()
 	local deck_back = PVP.LOBBY.deck and PVP.LOBBY.deck.back
 	local highest_pvp_score = PVP.Score.or_zero(PVP.GAME.highest_pvp_score)
 	local cards = PVP.UTILS.deck_to_string(G.playing_cards)
 
 	PVP._collected_results[lobby.player_id] = {
 		jokers = jokers,
+		jokers_save = jokers_save,
 		deck_back = deck_back,
 		highest_pvp_score = highest_pvp_score,
 		cards = cards,
@@ -79,12 +157,13 @@ function PVP.report_roster_result(on_delivered)
 			end,
 		}))
 	end
-	lobby:action(MPAPI.ActionTypes["pvp_player_result"]):broadcast({
+	lobby:action(MPAPI.ActionTypes["pvp_player_result"]):broadcast(fit_to_server_cap({
 		jokers = jokers,
+		jokers_save = jokers_save,
 		deck_back = deck_back,
 		highest_pvp_score = highest_pvp_score,
 		cards = cards,
-	})
+	}))
 end
 
 -- Interim roster: the last jokers other players saw. Sent when this player leaves
@@ -96,10 +175,11 @@ function PVP.report_roster_snapshot()
 	if not lobby or not MPAPI.ActionTypes["pvp_player_result"] or MPAPI.playback.is_driving("pvp") then
 		return
 	end
-	lobby:action(MPAPI.ActionTypes["pvp_player_result"]):broadcast({
+	lobby:action(MPAPI.ActionTypes["pvp_player_result"]):broadcast(fit_to_server_cap({
 		jokers = capture_local_jokers(),
+		jokers_save = capture_local_jokers_save(),
 		interim = true,
-	})
+	}))
 end
 
 MPAPI.ActionType({
@@ -117,6 +197,7 @@ MPAPI.ActionType({
 			-- Keep the deck and score of the earlier roster, if any.
 			PVP._collected_results[from_player_id] = {
 				jokers = params.jokers,
+				jokers_save = params.jokers_save,
 				deck_back = kept and kept.deck_back,
 				highest_pvp_score = kept and kept.highest_pvp_score,
 				interim = true,
@@ -125,6 +206,7 @@ MPAPI.ActionType({
 		end
 		PVP._collected_results[from_player_id] = {
 			jokers = params.jokers,
+			jokers_save = params.jokers_save,
 			deck_back = params.deck_back,
 			highest_pvp_score = params.highest_pvp_score,
 			cards = params.cards,

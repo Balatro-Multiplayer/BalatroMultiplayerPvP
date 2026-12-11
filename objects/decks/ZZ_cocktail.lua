@@ -471,12 +471,47 @@ function Card:hover()
 	end
 end
 
+-- A base-game deck's description numbers, as Back:generate_UI fills them (it needs a live Back).
+local function base_deck_vars(center)
+	local name = center.name
+	if name == "Blue Deck" then return { center.config.hands } end
+	if name == "Red Deck" then return { center.config.discards } end
+	if name == "Yellow Deck" then return { center.config.dollars } end
+	if name == "Green Deck" then return { center.config.extra_hand_bonus, center.config.extra_discard_bonus } end
+	if name == "Black Deck" then return { center.config.joker_slot, -center.config.hands } end
+	if name == "Magic Deck" then
+		return {
+			localize({ type = "name_text", key = "v_crystal_ball", set = "Voucher" }),
+			localize({ type = "name_text", key = "c_fool", set = "Tarot" }),
+		}
+	end
+	if name == "Nebula Deck" then
+		return { localize({ type = "name_text", key = "v_telescope", set = "Voucher" }), -1 }
+	end
+	if name == "Zodiac Deck" then
+		return {
+			localize({ type = "name_text", key = "v_tarot_merchant", set = "Voucher" }),
+			localize({ type = "name_text", key = "v_planet_merchant", set = "Voucher" }),
+			localize({ type = "name_text", key = "v_overstock_norm", set = "Voucher" }),
+		}
+	end
+	if name == "Painted Deck" then return { center.config.hand_size, center.config.joker_slot } end
+	if name == "Anaglyph Deck" then return { localize({ type = "name_text", key = "tag_double", set = "Tag" }) } end
+	if name == "Plasma Deck" then return { center.config.ante_scaling } end
+	return nil
+end
+
 local generate_card_ui_ref = generate_card_ui
 function generate_card_ui(_c, full_UI_table, specific_vars, card_type, badges, hide_desc, main_start, main_end, card)
 	if card and card.mp_cocktail_select then
 		_c = G.P_CENTERS[card.mp_cocktail_select]
+		-- A modded deck's generate_ui fills its own description. For a base-game deck the base call
+		-- reads _c.vars if it draws a Back at all (older Steamodded does not), so draw it here only when
+		-- it drew nothing. The shared center stays as is.
+		local base_deck = type(_c.generate_ui) ~= "function"
+		local vars = base_deck and base_deck_vars(_c) or nil
 		local ret = generate_card_ui_ref(
-			_c,
+			base_deck and setmetatable({ vars = vars }, { __index = _c }) or _c,
 			full_UI_table,
 			specific_vars,
 			"Back",
@@ -486,43 +521,9 @@ function generate_card_ui(_c, full_UI_table, specific_vars, card_type, badges, h
 			main_end,
 			card
 		)
-		if not _c.generate_ui or type(_c.generate_ui) ~= "function" then
-			-- i literally can't get the vars from anywhere else so we're thunk coding
-
-			local name_to_check = G.P_CENTERS[card.mp_cocktail_select].name
-
-			if name_to_check == "Blue Deck" then
-				specific_vars = { _c.config.hands }
-			elseif name_to_check == "Red Deck" then
-				specific_vars = { _c.config.discards }
-			elseif name_to_check == "Yellow Deck" then
-				specific_vars = { _c.config.dollars }
-			elseif name_to_check == "Green Deck" then
-				specific_vars = { _c.config.extra_hand_bonus, _c.config.extra_discard_bonus }
-			elseif name_to_check == "Black Deck" then
-				specific_vars = { _c.config.joker_slot, -_c.config.hands }
-			elseif name_to_check == "Magic Deck" then
-				specific_vars = {
-					localize({ type = "name_text", key = "v_crystal_ball", set = "Voucher" }),
-					localize({ type = "name_text", key = "c_fool", set = "Tarot" }),
-				}
-			elseif name_to_check == "Nebula Deck" then
-				specific_vars = { localize({ type = "name_text", key = "v_telescope", set = "Voucher" }), -1 }
-			elseif name_to_check == "Zodiac Deck" then
-				specific_vars = {
-					localize({ type = "name_text", key = "v_tarot_merchant", set = "Voucher" }),
-					localize({ type = "name_text", key = "v_planet_merchant", set = "Voucher" }),
-					localize({ type = "name_text", key = "v_overstock_norm", set = "Voucher" }),
-				}
-			elseif name_to_check == "Painted Deck" then
-				specific_vars = { _c.config.hand_size, _c.config.joker_slot }
-			elseif name_to_check == "Anaglyph Deck" then
-				specific_vars = { localize({ type = "name_text", key = "tag_double", set = "Tag" }) }
-			elseif name_to_check == "Plasma Deck" then
-				specific_vars = { _c.config.ante_scaling }
-			end
-
-			localize({ type = "descriptions", key = _c.key, set = _c.set, nodes = ret.main, vars = specific_vars })
+		local extra = (main_start and 1 or 0) + (main_end and 1 or 0)
+		if base_deck and not hide_desc and ret and ret.main and #ret.main <= extra then
+			localize({ type = "descriptions", key = _c.key, set = "Back", nodes = ret.main, vars = vars })
 		end
 		return ret
 	end
@@ -682,12 +683,24 @@ function PVP.cocktail_get_forced_num()
 	return c
 end
 
+-- The mix of the Draft tile being hovered (its stake chip hovers for it), if
+-- it has one of its own (pvp_api/actions/run_lifecycle.lua decorate_tile).
+local function hovered_tile_mix()
+	local hovering = G.CONTROLLER and G.CONTROLLER.hovering
+	local target = hovering and hovering.target
+	if not target then return nil end
+	if target.mp_cocktail_mix then return target.mp_cocktail_mix end
+	local major = target.role and target.role.major
+	return major and major.mp_cocktail_mix or nil
+end
+
 local localize_ref = localize
 function localize(args, misc_cat)
 	if args and type(args) == "table" and args.key then
 		local key = args.key or args.node and args.node.config.center.key or "NULL"
 		-- A lobby's Cocktail: its own name, and its decks' names as the description.
-		local recipe = key == "b_mp_cocktail" and PVP.cocktail_recipe()
+		-- A Draft tile with its own mix shows that one.
+		local recipe = key == "b_mp_cocktail" and (hovered_tile_mix() or PVP.cocktail_recipe())
 		if recipe and args.type == "name_text" and recipe.name then return recipe.name end
 		if recipe and args.type == "descriptions" then
 			local mix = {}
