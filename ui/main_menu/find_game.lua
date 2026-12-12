@@ -207,7 +207,7 @@ end
 -- game_select.lua).
 local FIND_GAME_POLL_INTERVAL_SECONDS = 5
 local _poller = nil
-local _latest_counts = nil
+local _latest_counts = {}
 local _stat_els = {}
 
 -- The key the server counts a pillar's players under: its queue ticket's game_mode, as
@@ -217,6 +217,10 @@ local function count_key(mode)
 		return PVP.ranked_ticket(mode.ruleset_key)
 	end
 	return mode.gamemode_key
+end
+
+local function player_counts(counts)
+	return counts and counts.queued or 0, counts and counts.inMatch or 0
 end
 
 -- The account's own rating per Ranked pillar 
@@ -247,14 +251,18 @@ end
 -- From on_enter, which runs after build() filled _stat_els, so only the old poller goes.
 function PVP.start_find_game_polling()
 	stop_poller_only()
-	_latest_counts = nil
 	if next(_rating_els) then
 		fetch_own_ratings()
 	end
 	_poller = MPAPI.matchmaking.create_queue_counts_poller(PVP.id, FIND_GAME_POLL_INTERVAL_SECONDS, function(err, game_modes)
+		-- A reopened page already shows the last counts when the first reply arrives.
+		local previous = _latest_counts
 		_latest_counts = game_modes or {}
-		for _, el in pairs(_stat_els) do
-			el:update()
+		-- Each inline update rebuilds its children and recalculates the whole UIBox.
+		for key, el in pairs(_stat_els) do
+			local queued, in_game = player_counts(_latest_counts[key])
+			local old_queued, old_in_game = player_counts(previous[key])
+			if queued ~= old_queued or in_game ~= old_in_game then el:update() end
 		end
 	end)
 	_poller.start()
@@ -284,14 +292,14 @@ end
 local function build_stat_box(mode)
 	local key = count_key(mode)
 	local el = MPAPI.ui_element(function()
-		local counts = key and _latest_counts and _latest_counts[key]
+		local queued, in_game = player_counts(_latest_counts[key])
 		return { nodes = {
-			build_count_half("In Queue", counts and counts.queued or 0),
+			build_count_half("In Queue", queued),
 			{ n = G.UIT.C, config = { minw = 0.06 }, nodes = {} },
-			build_count_half("In Game", counts and counts.inMatch or 0),
+			build_count_half("In Game", in_game),
 		} }
 	end)
-	_stat_els[mode.key] = el
+	_stat_els[key] = el
 	return el.node
 end
 
