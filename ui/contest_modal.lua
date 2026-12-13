@@ -75,7 +75,49 @@ function PVP.contest_offered()
 	return PVP.Contest.should_offer(PVP._pvp_kind, #lobby:get_players(), MPAPI.has_server_referee(lobby))
 end
 
+-- The last step before Forfeit or Contest: neither can be undone, so each says
+-- what it does and what abusing it costs. kind is "forfeit" or "contest".
+local CONFIRM = {
+	forfeit = { confirm = "mp_pvp_forfeit_confirmed", button = "b_pvp_forfeit", colour = G.C.RED },
+	contest = { confirm = "mp_pvp_contest_confirmed", button = "b_pvp_contest", colour = G.C.ORANGE },
+}
+
+function G.UIDEF.pvp_confirm(kind)
+	local def = CONFIRM[kind]
+	local prefix = "k_pvp_confirm_" .. kind
+	local rows = {
+		text_row(localize(prefix .. "_title"), 0.7),
+		text_row(localize(prefix .. "_desc_1"), 0.4),
+		text_row(localize(prefix .. "_desc_2"), 0.4),
+		text_row(localize(prefix .. "_warn"), 0.4, G.C.RED),
+		button_row(def.confirm, def.button, def.colour),
+		button_row("mp_pvp_confirm_back", "b_pvp_confirm_back", G.C.GREY),
+	}
+	return create_UIBox_generic_options({
+		no_back = true,
+		contents = { { n = G.UIT.C, config = { align = "cm", padding = 0.1 }, nodes = rows } },
+	})
+end
+
+function PVP.UI.show_confirm(kind)
+	G.SETTINGS.paused = true
+	G.FUNCS.overlay_menu({ definition = G.UIDEF.pvp_confirm(kind) })
+end
+
+-- Back goes to the Forfeit or Contest choice when there was one, else closes.
+function G.FUNCS.mp_pvp_confirm_back()
+	if PVP.contest_offered() then
+		PVP.UI.show_contest_modal()
+	else
+		G.FUNCS.exit_overlay_menu()
+	end
+end
+
 function G.FUNCS.mp_pvp_contest_forfeit()
+	PVP.UI.show_confirm("forfeit")
+end
+
+function G.FUNCS.mp_pvp_forfeit_confirmed()
 	G.FUNCS.exit_overlay_menu()
 	PVP.pvp_forfeit()
 end
@@ -119,6 +161,10 @@ local function send_contest(opponent_id)
 end
 
 function G.FUNCS.mp_pvp_contest_send()
+	PVP.UI.show_confirm("contest")
+end
+
+function G.FUNCS.mp_pvp_contest_confirmed()
 	local lobby = MPAPI.get_current_lobby()
 	if not lobby then
 		return

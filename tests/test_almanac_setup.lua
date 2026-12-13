@@ -106,17 +106,13 @@ for i, layer in ipairs(expanded._layer_order) do
 end
 check(almanac.pvp_timer_base_seconds == expanded.pvp_timer_base_seconds, "Expanded's timer is retained")
 check(almanac._layers[PVP.LayerKey.MULTIPLAYER_CONTENT], "Expanded's multiplayer content is retained")
-PVP.LOBBY = { config = { different_decks = true, random_loadout = true }, deck = {} }
-almanac.force_lobby_options()
+PVP.LOBBY = { config = {}, deck = {} }
+check(almanac.required_back == "b_mp_almanac", "the Almanac deck is the required back")
+check(almanac.shared_pvp_rules == true, "Almanac still enables shared rules automatically")
 check(
-	PVP.LOBBY.config.back == "Almanac" and PVP.LOBBY.deck.back == "Almanac",
-	"required deck is pinned on both loadouts"
-)
-check(not PVP.LOBBY.config.different_decks and not PVP.LOBBY.config.random_loadout, "the carrier cannot be replaced")
-check(PVP.LOBBY.config.shared_pvp_rules, "Almanac still enables shared rules automatically")
-check(
-	PVP.LOBBY.config.sleeve == "sleeve_casl_none" and PVP.LOBBY.deck.sleeve == "sleeve_casl_none",
-	"no sleeve changes the carrier"
+	almanac.lobby_settings and almanac.lobby_settings.deck_mode
+		and almanac.lobby_settings.deck_mode.locked == "select",
+	"the carrier cannot be replaced: Different Decks is locked off"
 )
 for i, key in ipairs(keys) do
 	G.P_CENTER_POOLS.Stake[i] = { key = key }
@@ -124,6 +120,7 @@ end
 PVP.DECK = { MAX_STAKE = 0 }
 PVP.is_matchmaking = function() return false end
 PVP._pvp_action_helpers = { A = function() end, A_host = function() end, relay = function() end }
+dofile("lib/lobby_settings.lua")
 dofile("pvp_api/setup.lua")
 dofile("pvp_api/actions/run_lifecycle.lua")
 local config = PVP._ban_pick_config_for({ ban_pick = { pool_size = 9 } }, "ruleset_mp_almanac")
@@ -191,6 +188,7 @@ PVP.GamemodeKey = { PVP_NEMESIS = "pvp_nemesis" }
 localize = function(key)
 	return key
 end
+PVP.MatchmakingPolicy = { cocktail_recipe = function() end, next_game_cocktail = function() end }
 dofile("pvp_api/flow.lua")
 PVP.LOBBY.config.ruleset = "ruleset_mp_almanac"
 PVP._pvp_kind = "ranked"

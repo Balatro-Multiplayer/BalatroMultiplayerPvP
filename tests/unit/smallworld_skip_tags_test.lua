@@ -9,6 +9,7 @@ PVP = {
 	sorted_hand_list = function() return { "Pair", "Flush" } end,
 }
 SMODS = { showman = function() return false end }
+Game = { start_run = function() end }
 Back = { apply_to_run = function() end }
 Card = { apply_to_run = function() end }
 add_joker = function() end

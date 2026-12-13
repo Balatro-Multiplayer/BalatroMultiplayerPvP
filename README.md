@@ -16,7 +16,7 @@ Launchers are the easiest ways to get modded Balatro running quickly. We have tw
 
 #### R2 Mod Man
 
-We recommend downloading the mod with r2mm if you intend to play it casually. You can download r2mm here: [https://r2modman.com/](https://r2modman.com/)
+We recommend downloading the mod with r2mm if you intend to play it casually. You can download r2mm here: [https://github.com/ebkr/r2modmanPlus](https://github.com/ebkr/r2modmanPlus/releases/latest)
 
 #### BET
 

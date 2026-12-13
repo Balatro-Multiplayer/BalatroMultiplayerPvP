@@ -24,7 +24,7 @@ end
 for _, name in ipairs({ "sandbox", "multiplayer_content", "smallworld", "speedlatro_timer", "classic", "wsob" }) do
 	MPAPI.Layer(name, {})
 end
-for _, name in ipairs({ "pvp_timer", "balanced", "expanded", "expanded_draft" }) do
+for _, name in ipairs({ "pvp_timer", "balanced", "balanced_parking", "expanded", "expanded_draft" }) do
 	dofile("layers/" .. name .. ".lua")
 end
 local ruleset_names = { "balanced", "expanded", "traditional", "speedlatro", "smallworld", "chaos" }
@@ -54,17 +54,17 @@ end
 local full = {
 	banned_jokers = "j_mp_conjoined_joker,j_mp_defensive_joker,j_mp_speedrun",
 	banned_consumables = "c_justice",
-	banned_silent = "c_ouija,j_bloodstone,j_hanging_chad,j_reserved_parking,j_selzer,j_ticket,j_turtle_bean",
-	reworked_jokers = "j_mp_bloodstone,j_mp_hanging_chad,j_mp_reserved_parking,j_mp_seltzer,j_mp_ticket,j_mp_turtle_bean",
+	banned_silent = "c_ouija,j_bloodstone,j_hanging_chad,j_selzer,j_ticket,j_turtle_bean",
+	reworked_jokers = "j_mp_bloodstone,j_mp_hanging_chad,j_mp_seltzer,j_mp_ticket,j_mp_turtle_bean",
 	reworked_consumables = "c_mp_ouija_standard",
 	reworked_enhancements = "m_glass",
 }
--- Balanced keeps the Hanging Chad, Bloodstone, Reserved Parking and Glass reworks and the Justice ban, and nothing else.
+-- Balanced keeps the Hanging Chad, Bloodstone and Glass reworks and the Justice ban, and nothing else.
 local near_vanilla = {
 	banned_jokers = "",
 	banned_consumables = "c_justice",
-	banned_silent = "j_bloodstone,j_hanging_chad,j_reserved_parking",
-	reworked_jokers = "j_mp_bloodstone,j_mp_hanging_chad,j_mp_reserved_parking",
+	banned_silent = "j_bloodstone,j_hanging_chad",
+	reworked_jokers = "j_mp_bloodstone,j_mp_hanging_chad",
 	reworked_consumables = "",
 	reworked_enhancements = "m_glass",
 }
@@ -101,6 +101,15 @@ for _, name in ipairs(ruleset_names) do
 end
 
 check("old shared layer is gone", MPAPI.Layers.standard, nil)
+
+-- The fixed Reserved Parking layer is kept in code but no ruleset lists it.
+for _, name in ipairs(ruleset_names) do
+	local listed = false
+	for _, layer in ipairs(resolved[name]._layer_order) do
+		if layer == "balanced_parking" then listed = true end
+	end
+	check(name .. " has no fixed Reserved Parking", listed, false)
+end
 
 if failures > 0 then
 	os.exit(1)
