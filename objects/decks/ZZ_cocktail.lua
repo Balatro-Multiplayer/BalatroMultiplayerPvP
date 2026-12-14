@@ -104,7 +104,7 @@ SMODS.Back({
 			end
 		end
 		if run_challenge then PVP.fit_cocktail_decks_to_challenge(run_challenge, back) end
-		-- Small World's swap of a banned or owned starting voucher, which a challenge's bans need too.
+		-- A challenge's bans need Small World's voucher swap too.
 		if PVP.is_layer_active("smallworld") or run_challenge then PVP.apply_fake_back_vouchers(back) end
 		back.effect.mp_cocktailed = true
 		if PVP.cocktail_check_edited() then G.GAME.seeded = true end
@@ -169,7 +169,7 @@ function PVP.receive_cocktail_recipe(recipe)
 		for _, key in ipairs(recipe.decks) do
 			local center = G.P_CENTERS[key]
 			-- One challenge may stand in for a deck.
-			if not center and not seen.challenge and PVP.find_challenge(key) then
+			if not center and not seen.challenge and G.CHALLENGES[get_challenge_int_from_id(key)] then
 				seen.challenge = true
 			elseif not center or center.set ~= "Back" or key == "b_mp_cocktail" or seen[key] then
 				err = "Unsupported Cocktail deck: " .. tostring(key)
@@ -214,19 +214,13 @@ function PVP.split_cocktail_recipe(recipe)
 	return decks, challenge
 end
 
--- The challenge with this id (G.CHALLENGES holds vanilla's and every mod's), or nil.
-function PVP.find_challenge(id)
-	for _, challenge in ipairs(G.CHALLENGES or {}) do
-		if challenge.id == id then return challenge end
-	end
-	return nil
-end
-
 -- A Cocktail with a challenge starts the run as that challenge, played on the
 -- Cocktail deck. Abandoned and Erratic change its cards, so it gets its own.
 function PVP.cocktail_run_challenge()
 	local recipe = PVP.cocktail_recipe()
-	local challenge = recipe and PVP.find_challenge(select(2, PVP.split_cocktail_recipe(recipe)))
+	if not recipe then return nil end
+	local _, id = PVP.split_cocktail_recipe(recipe)
+	local challenge = G.CHALLENGES[get_challenge_int_from_id(id)]
 	if not challenge then return nil end
 	local deck = copy_table(challenge.deck or {})
 	deck.type = G.P_CENTERS.b_mp_cocktail.name
@@ -266,11 +260,9 @@ end
 -- The challenge last picked on the Challenge Deck, if the game still offers it.
 function PVP.cocktail_picked_challenge()
 	local id = PVP.config and PVP.config.cocktail_challenge
-	if type(id) ~= "string" or id == "" then return nil end
 	for _, challenge in ipairs(PVP.pickable_challenges()) do
 		if challenge.id == id then return id end
 	end
-	return nil
 end
 
 function PVP.set_cocktail_challenge(id)
@@ -373,124 +365,120 @@ end
 
 -- The Cocktail picker: every deck it can mix, then the Challenge Deck.
 function PVP.open_cocktail_menu()
-	do
-		do
-			-- boilerplate robbed from cryptid's decaying corpse
-			if G.cocktail_select then
-				for i = 1, #G.cocktail_select do
-					G.cocktail_select[i]:remove()
-					G.cocktail_select[i] = nil
-				end
-			end
-			G.cocktail_select = {}
-			for i = 1, 2 do
-				G.cocktail_select[i] = CardArea(
-					G.ROOM.T.x + 0.2 * G.ROOM.T.w / 1.5,
-					G.ROOM.T.h,
-					5.3 * G.CARD_W,
-					1.03 * G.CARD_H,
-					{ card_limit = 5, type = "title", highlight_limit = 999, collection = true }
-				)
-			end
-			local decks = PVP.get_cocktail_decks()
-			local cfg = PVP.config
-			for i, v in ipairs(decks) do
-				local row = math.floor((((i - 1) / #decks) * 2) + 1)
-				G.GAME.viewed_back = MPAPI.back_for_key(v)
-				local card = Card(
-					G.ROOM.T.x + 0.2 * G.ROOM.T.w / 2,
-					G.ROOM.T.h,
-					G.CARD_W,
-					G.CARD_H,
-					pseudorandom_element(G.P_CARDS),
-					G.P_CENTERS.c_base,
-					{ playing_card = i, bypass_back = G.P_CENTERS[v].pos }
-				)
-				G.cocktail_select[row]:emplace(card)
-				card.sprite_facing = "back"
-				card.facing = "back"
-				card.mp_cocktail_select = v
-				local num = PVP.cocktail_cfg_readpos(i)
-				card.highlighted = tonumber(num) >= 1 and true or false
-				card.mp_cocktail_forced = num == "2" and true or false
-			end
-			G.GAME.viewed_back = MPAPI.back_for_key("b_mp_cocktail")
-			PVP.show_cocktail_decks = PVP.cocktail_cfg_readpos("show") ~= "H" and true or false
-			deck_tables = {}
-			for i = 1, #G.cocktail_select do
-				deck_tables[i] = {
-					n = G.UIT.R,
-					config = { align = "cm", padding = 0, no_fill = true },
-					nodes = {
-						{ n = G.UIT.O, config = { object = G.cocktail_select[i] } },
-					},
-				}
-			end
-			local t = create_UIBox_generic_options({
-				back_func = "mp_cocktail_picker_back",
-				snap_back = true,
-				contents = {
-					{
-						n = G.UIT.R,
-						config = {
-							padding = 0.0,
-							align = "cl",
-						},
-						nodes = {
-							create_toggle({
-								id = "show_cocktail_decks",
-								label = "Show active decks during run",
-								ref_table = PVP,
-								ref_value = "show_cocktail_decks",
-								callback = function(bool)
-									PVP.cocktail_cfg_edit(bool, "show")
-								end,
-							}),
-						},
-					},
-					{ n = G.UIT.R, config = { align = "cl", padding = 0.4, minh = 0.4 } }, -- empty space row because i'm bad at ui
-					{
-						n = G.UIT.R,
-						config = { align = "cm", minw = 2.5, padding = 0.1, r = 0.1, colour = G.C.BLACK, emboss = 0.05 },
-						nodes = deck_tables,
-					},
-					{
-						n = G.UIT.R,
-						config = { align = "cl", padding = 0 },
-						nodes = {
-							{
-								n = G.UIT.T,
-								config = { text = localize("k_cocktail_select"), scale = 0.48, colour = G.C.WHITE },
-							},
-						},
-					},
-					{
-						n = G.UIT.R,
-						config = { align = "cl", padding = 0 },
-						nodes = {
-							{
-								n = G.UIT.T,
-								config = { text = localize("k_cocktail_shiftclick"), scale = 0.32, colour = G.C.WHITE },
-							},
-						},
-					},
-					{
-						n = G.UIT.R,
-						config = { align = "cl", padding = 0 },
-						nodes = {
-							{
-								n = G.UIT.T,
-								config = { text = localize("k_cocktail_rightclick"), scale = 0.32, colour = G.C.WHITE },
-							},
-						},
-					},
-				},
-			})
-			G.FUNCS.overlay_menu({
-				definition = t,
-			})
+	-- boilerplate robbed from cryptid's decaying corpse
+	if G.cocktail_select then
+		for i = 1, #G.cocktail_select do
+			G.cocktail_select[i]:remove()
+			G.cocktail_select[i] = nil
 		end
 	end
+	G.cocktail_select = {}
+	for i = 1, 2 do
+		G.cocktail_select[i] = CardArea(
+			G.ROOM.T.x + 0.2 * G.ROOM.T.w / 1.5,
+			G.ROOM.T.h,
+			5.3 * G.CARD_W,
+			1.03 * G.CARD_H,
+			{ card_limit = 5, type = "title", highlight_limit = 999, collection = true }
+		)
+	end
+	local decks = PVP.get_cocktail_decks()
+	local cfg = PVP.config
+	for i, v in ipairs(decks) do
+		local row = math.floor((((i - 1) / #decks) * 2) + 1)
+		G.GAME.viewed_back = MPAPI.back_for_key(v)
+		local card = Card(
+			G.ROOM.T.x + 0.2 * G.ROOM.T.w / 2,
+			G.ROOM.T.h,
+			G.CARD_W,
+			G.CARD_H,
+			pseudorandom_element(G.P_CARDS),
+			G.P_CENTERS.c_base,
+			{ playing_card = i, bypass_back = G.P_CENTERS[v].pos }
+		)
+		G.cocktail_select[row]:emplace(card)
+		card.sprite_facing = "back"
+		card.facing = "back"
+		card.mp_cocktail_select = v
+		local num = PVP.cocktail_cfg_readpos(i)
+		card.highlighted = tonumber(num) >= 1 and true or false
+		card.mp_cocktail_forced = num == "2" and true or false
+	end
+	G.GAME.viewed_back = MPAPI.back_for_key("b_mp_cocktail")
+	PVP.show_cocktail_decks = PVP.cocktail_cfg_readpos("show") ~= "H" and true or false
+	deck_tables = {}
+	for i = 1, #G.cocktail_select do
+		deck_tables[i] = {
+			n = G.UIT.R,
+			config = { align = "cm", padding = 0, no_fill = true },
+			nodes = {
+				{ n = G.UIT.O, config = { object = G.cocktail_select[i] } },
+			},
+		}
+	end
+	local t = create_UIBox_generic_options({
+		back_func = "mp_cocktail_picker_back",
+		snap_back = true,
+		contents = {
+			{
+				n = G.UIT.R,
+				config = {
+					padding = 0.0,
+					align = "cl",
+				},
+				nodes = {
+					create_toggle({
+						id = "show_cocktail_decks",
+						label = "Show active decks during run",
+						ref_table = PVP,
+						ref_value = "show_cocktail_decks",
+						callback = function(bool)
+							PVP.cocktail_cfg_edit(bool, "show")
+						end,
+					}),
+				},
+			},
+			{ n = G.UIT.R, config = { align = "cl", padding = 0.4, minh = 0.4 } }, -- empty space row because i'm bad at ui
+			{
+				n = G.UIT.R,
+				config = { align = "cm", minw = 2.5, padding = 0.1, r = 0.1, colour = G.C.BLACK, emboss = 0.05 },
+				nodes = deck_tables,
+			},
+			{
+				n = G.UIT.R,
+				config = { align = "cl", padding = 0 },
+				nodes = {
+					{
+						n = G.UIT.T,
+						config = { text = localize("k_cocktail_select"), scale = 0.48, colour = G.C.WHITE },
+					},
+				},
+			},
+			{
+				n = G.UIT.R,
+				config = { align = "cl", padding = 0 },
+				nodes = {
+					{
+						n = G.UIT.T,
+						config = { text = localize("k_cocktail_shiftclick"), scale = 0.32, colour = G.C.WHITE },
+					},
+				},
+			},
+			{
+				n = G.UIT.R,
+				config = { align = "cl", padding = 0 },
+				nodes = {
+					{
+						n = G.UIT.T,
+						config = { text = localize("k_cocktail_rightclick"), scale = 0.32, colour = G.C.WHITE },
+					},
+				},
+			},
+		},
+	})
+	G.FUNCS.overlay_menu({
+		definition = t,
+	})
 end
 
 local draw_ref = Card.draw

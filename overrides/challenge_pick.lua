@@ -2,10 +2,20 @@
 -- the challenges every player has, Select in place of Play, and Back returning to
 -- the deck select. The pick is also what the Cocktail's Challenge Deck adds.
 
-local building = false
+local pick = { building = false }
 
 local function picking()
-	return building or (G.OVERLAY_MENU and G.OVERLAY_MENU.mp_challenge_pick) or false
+	return pick.building or (G.OVERLAY_MENU and G.OVERLAY_MENU.mp_challenge_pick) or false
+end
+
+-- Calls fn with t[key] set to value, then restores it, even if fn errors.
+local function with_value(t, key, value, fn, ...)
+	local old = t[key]
+	t[key] = value
+	local ok, ret = pcall(fn, ...)
+	t[key] = old
+	if not ok then error(ret, 0) end
+	return ret
 end
 
 -- Vanilla's and this mod's challenges (this mod's only where the lobby shows its content).
@@ -37,12 +47,8 @@ end
 local function with_pickable(orig)
 	return function(...)
 		if not picking() then return orig(...) end
-		local all = G.CHALLENGES
-		G.CHALLENGES = PVP.pickable_challenges()
-		local ok, ret = pcall(orig, ...)
-		G.CHALLENGES = all
-		if not ok then error(ret, 0) end
-		if picking() then retarget(ret, "start_challenge_run", "mp_pvp_pick_challenge", localize("b_play_cap"), localize("b_select")) end
+		local ret = with_value(G, "CHALLENGES", PVP.pickable_challenges(), orig, ...)
+		retarget(ret, "start_challenge_run", "mp_pvp_pick_challenge", localize("b_play_cap"), localize("b_select"))
 		return ret
 	end
 end
@@ -53,17 +59,11 @@ end
 
 -- The deck select, showing this deck (a lobby's deck select otherwise shows the lobby's deck).
 function PVP.open_deck_select(deck_name)
-	PVP.setup_view_back = deck_name
-	local ok, err = pcall(G.FUNCS.lobby_choose_deck, { config = {} })
-	PVP.setup_view_back = nil
-	if not ok then error(err, 0) end
+	with_value(PVP, "setup_view_back", deck_name, G.FUNCS.lobby_choose_deck, { config = {} })
 end
 
 G.FUNCS.mp_pvp_open_challenge_pick = function()
-	building = true
-	local ok, def = pcall(G.UIDEF.challenge_list)
-	building = false
-	if not ok then error(def, 0) end
+	local def = with_value(pick, "building", true, G.UIDEF.challenge_list)
 	retarget(def, "setup_run", "mp_pvp_challenge_pick_back")
 	G.SETTINGS.paused = true
 	G.FUNCS.overlay_menu({ definition = def })
@@ -92,5 +92,5 @@ G.FUNCS.start_setup_run = function(e)
 	local picked = PVP.cocktail_picked_challenge()
 	if not picked then return G.FUNCS.mp_pvp_open_challenge_pick() end
 	local stake = G.viewed_stake or G.PROFILES[G.SETTINGS.profile].MEMORY.stake or 1
-	G.FUNCS.start_run(e, { stake = stake, challenge = PVP.find_challenge(picked) })
+	G.FUNCS.start_run(e, { stake = stake, challenge = G.CHALLENGES[get_challenge_int_from_id(picked)] })
 end

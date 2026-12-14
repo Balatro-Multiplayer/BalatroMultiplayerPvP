@@ -33,8 +33,7 @@ function SMODS.injectItems()
 	return ret
 end
 
--- A lobby's deck select also offers the Challenge Deck, right before the Cocktail
--- (or last, without one); Select on it picks the challenge (overrides/challenge_pick.lua).
+-- Adds the Challenge Deck to a lobby's deck select, just before the Cocktail (last if none).
 function PVP.with_challenge_deck(pool)
 	local out, placed = {}, false
 	for _, back in ipairs(pool) do
