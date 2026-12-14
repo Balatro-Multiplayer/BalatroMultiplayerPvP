@@ -2,8 +2,8 @@
 local back_generate_ui_ref = Back.generate_UI
 function Back:generate_UI(other, ui_scale, min_dims, challenge)
 	local name = other and other.name or self.name
-	if not challenge and name == "Challenge Deck" and PVP.LOBBY.code and G.STAGE == G.STAGES.MAIN_MENU then
-		-- The lobby's deck select: the picked challenge, or a button to pick one
+	if not challenge and name == "Challenge Deck" and G.STAGE == G.STAGES.MAIN_MENU then
+		-- The deck select: the picked challenge, or a button to pick one
 		-- (overrides/challenge_pick.lua).
 		local ret = back_generate_ui_ref(self, other, ui_scale, min_dims, challenge)
 		local picked = PVP.cocktail_picked_challenge()

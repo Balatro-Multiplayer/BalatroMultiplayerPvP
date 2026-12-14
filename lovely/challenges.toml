@@ -47,3 +47,12 @@ pattern = "self.GAME.round_resets.hands = self.GAME.starting_params.hands"
 position = "before"
 payload = "if mp_challenge_first then self.GAME.selected_back:apply_to_run() end"
 match_indent = true
+
+# A challenge played in a Cocktail doesn't count as completing it.
+[[patches]]
+[patches.pattern]
+target = "functions/state_events.lua"
+pattern = "if G.GAME.challenge then"
+position = "at"
+payload = "if G.GAME.challenge and not G.GAME.modifiers.mp_cocktail then"
+match_indent = true

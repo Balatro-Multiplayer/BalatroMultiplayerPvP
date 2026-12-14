@@ -62,7 +62,7 @@ times = 1
 target = "functions/UI_definitions.lua"
 pattern = '''G.GAME.viewed_back = Back(get_deck_from_name(G.PROFILES[G.SETTINGS.profile].MEMORY.deck))'''
 position = 'at'
-payload = '''G.GAME.viewed_back = PVP.LOBBY.code and Back(get_deck_from_name(PVP.setup_view_back or PVP.LOBBY.deck.back)) or Back(get_deck_from_name(G.PROFILES[G.SETTINGS.profile].MEMORY.deck))'''
+payload = '''G.GAME.viewed_back = Back(get_deck_from_name(PVP.setup_view_back or PVP.LOBBY.code and PVP.LOBBY.deck.back or G.PROFILES[G.SETTINGS.profile].MEMORY.deck))'''
 match_indent = true
 times = 1
 

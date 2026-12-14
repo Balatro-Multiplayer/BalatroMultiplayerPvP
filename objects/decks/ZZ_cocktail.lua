@@ -50,7 +50,8 @@ SMODS.Back({
 		for i = 1, #forced do
 			add_deck(i, forced[i], true)
 		end
-		for i = 1, math.min(3 - #forced, #decks) do
+		-- A challenge takes one of the three places.
+		for i = 1, math.min((run_challenge and 2 or 3) - #forced, #decks) do
 			add_deck(#forced + i, decks[i], PVP.cocktail_cfg_readpos("show", true) ~= "H" and true or false)
 		end
 		local function merge(t1, t2, safe)
@@ -216,8 +217,9 @@ end
 
 -- A Cocktail with a challenge starts the run as that challenge, played on the
 -- Cocktail deck. Abandoned and Erratic change its cards, so it gets its own.
-function PVP.cocktail_run_challenge()
-	local recipe = PVP.cocktail_recipe()
+-- recipe defaults to the lobby's.
+function PVP.cocktail_run_challenge(recipe)
+	recipe = recipe or PVP.cocktail_recipe()
 	if not recipe then return nil end
 	local _, id = PVP.split_cocktail_recipe(recipe)
 	local challenge = G.CHALLENGES[get_challenge_int_from_id(id)]
@@ -356,10 +358,8 @@ function Card:click() -- i'd rather deal with the cardarea but this is fine i su
 	end
 end
 
--- Back from the picker: the deck select, on the Cocktail (a lobby's deck select
--- would otherwise show the lobby's deck).
-G.FUNCS.mp_cocktail_picker_back = function(e)
-	if not PVP.LOBBY.code then return G.FUNCS.setup_run(e) end
+-- Back from the picker: the deck select, on the Cocktail.
+G.FUNCS.mp_cocktail_picker_back = function()
 	PVP.open_deck_select(G.P_CENTERS.b_mp_cocktail.name)
 end
 
