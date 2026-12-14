@@ -78,6 +78,12 @@ copy_table = function(t)
 	return c
 end
 pseudorandom_element = function() return nil, "S_2" end
+get_challenge_int_from_id = function(id) -- vanilla's
+	for k, v in pairs(G.CHALLENGES) do
+		if v.id == id then return k end
+	end
+	return 0
+end
 pseudoseed = noop
 
 dofile("lib/matchmaking_policy.lua")
@@ -131,6 +137,7 @@ check(
 	"a Casual lobby carries the same recipe"
 )
 check(PVP.pvp_lobby_metadata("pvp_nemesis", A.PRIVATE).cocktail_recipe == nil, "a private lobby carries none")
+check(PVP.pvp_lobby_metadata("pvp_nemesis", A.PRACTICE).cocktail_recipe == nil, "practice carries none")
 
 print()
 print("-- the recipe set on the website --")
@@ -139,6 +146,7 @@ Policy._set_server_recipe({ name = "Featured", decks = { "b_red", "b_blue" } })
 local featured = PVP.pvp_lobby_metadata("pvp_nemesis", A.RANKED).cocktail_recipe
 check(featured.name == "Featured" and table.concat(featured.decks, ",") == "b_red,b_blue", "Ranked carries the server's recipe")
 check(PVP.pvp_lobby_metadata("pvp_nemesis", A.CASUAL).cocktail_recipe.name == "Featured", "Casual carries it too")
+check(PVP.pvp_lobby_metadata("pvp_nemesis", A.PRIVATE).cocktail_recipe == nil, "a private lobby still carries none")
 featured.decks[1] = "b_green"
 check(Policy.cocktail_recipe(A.RANKED).decks[1] == "b_red", "the stored recipe cannot be edited through a returned one")
 Policy._set_server_recipe({ name = "Broken", decks = {} })
@@ -182,7 +190,9 @@ local first = Policy.cocktail_recipe(A.RANKED)
 check(valid(first), "rolls three different decks this game knows, named by the website")
 check(same(Policy.cocktail_recipe(A.RANKED), first), "stamping the lobby again keeps its roll")
 check(PVP.pvp_lobby_metadata("pvp_nemesis", A.RANKED).cocktail_recipe.name == "Mystery Cocktail", "the lobby metadata carries it")
+check(PVP.pvp_lobby_metadata("pvp_nemesis", A.PRIVATE).cocktail_recipe == nil, "a private lobby still carries none")
 check(Policy.next_game_cocktail(A.RANKED) == nil, "the lobby's first game plays the roll it was stamped with")
+check(Policy.next_game_cocktail(A.PRIVATE) == nil, "a private lobby has its own roll")
 local rolls, changed = {}, false
 for _ = 1, 20 do
 	local r = Policy.next_game_cocktail(A.RANKED)
@@ -217,6 +227,7 @@ check(
 	#forced == 3 and forced[1] == "b_abandoned" and forced[2] == "b_erratic" and forced[3] == "b_checkered",
 	"the recipe's decks are all forced"
 )
+forced[1] = "b_red"
 check(select(2, PVP.get_cocktail_decks(true))[1] == "b_abandoned", "the recipe cannot be edited through the returned list")
 check(#PVP.get_cocktail_decks(false) == 7, "the full deck list (for the settings screen) is unchanged")
 check(localize({ type = "name_text", set = "Back", key = "b_mp_cocktail" }) == "Bean's Cocktail", "named by the recipe")
@@ -225,6 +236,7 @@ check(
 	#nodes == 3 and nodes[1] == "Abandoned Deck" and nodes[2] == "Erratic Deck" and nodes[3] == "Checkered Deck",
 	"described by its decks' names"
 )
+check(localize({ type = "name_text", set = "Back", key = "b_red" }) == "Red Deck", "other decks are untouched")
 
 print()
 print("-- unsupported recipes are rejected without substitution --")
@@ -283,16 +295,23 @@ check(run.id == "c_test" and run.deck.type == "Cocktail Deck", "the run plays th
 local back = { effect = { config = { randomize_rank_suit = true, remove_faces = true, consumables = { "c_banned", "c_ok" } } } }
 G.GAME = { banned_keys = { c_banned = true } }
 PVP.fit_cocktail_decks_to_challenge(run, back)
-check(#run.deck.cards == 1 and run.deck.cards[1].r == "2" and G.CHALLENGES[1].deck.cards[1].r == "K", "Abandoned drops the challenge's faces, from a copy")
+check(table.concat(back.effect.config.consumables, ",") == "c_ok", "a deck never gives what the challenge bans")
+check(#run.deck.cards == 1 and run.deck.cards[1].r == "2", "Abandoned drops the challenge's face cards")
+check(G.CHALLENGES[1].deck.cards[1].r == "K", "the challenge itself is left as it was")
 run = PVP.cocktail_run_challenge()
 PVP.fit_cocktail_decks_to_challenge(run, { effect = { config = { randomize_rank_suit = true } } })
-check(run.deck.cards[1].s == "S" and run.deck.cards[1].g == "Red", "Erratic changes rank and suit, the seal stays")
-check(table.concat(back.effect.config.consumables, ",") == "c_ok", "a deck never gives what the challenge bans")
+check(run.deck.cards[1].s == "S", "Erratic rerolls the challenge's cards")
+check(run.deck.cards[1].g == "Red", "Erratic keeps a card's seal")
+G.GAME = nil
+
+local saved_config = { PVP.config.cocktail, PVP.config.cocktail_challenge }
 G.P_CENTERS.b_challenge = { set = "Back", order = 16 }
 PVP.config.cocktail, PVP.config.cocktail_challenge = "00000002S", "c_test"
-check(table.concat(PVP.roll_cocktail_recipe().decks, ",") == "c_test", "the host's foiled Challenge Deck rolls its picked challenge")
-G.P_CENTERS.b_challenge, PVP.config.cocktail, PVP.config.cocktail_challenge = nil, "1000000S", nil
-G.GAME = nil
+check(table.concat(PVP.roll_cocktail_recipe().decks, ",") == "c_test", "a foiled Challenge Deck rolls its picked challenge")
+PVP.config.cocktail_challenge = "c_gone"
+check(PVP.roll_cocktail_recipe() == nil, "a pick the game no longer offers is not rolled")
+G.P_CENTERS.b_challenge = nil
+PVP.config.cocktail, PVP.config.cocktail_challenge = saved_config[1], saved_config[2]
 
 print()
 print("-- no recipe --")
