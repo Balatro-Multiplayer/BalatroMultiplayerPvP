@@ -432,6 +432,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		PVP.refresh_catching_up_badge()
 		-- A crashed client's last message can reach the server after the crash and mark the player
 		-- back too early, so the resend on PLAYER_RECONNECTED misses them. Send it again.
+		-- Not needed once every server has BalatroMultiplayerServer#123, which fixes the cause.
 		if player_id ~= lobby.player_id and not catching_up then
 			PVP.referee_on_player_reconnected(player_id)
 			PVP.AnteTimer.on_opponent_back()
