@@ -1,5 +1,5 @@
 -- Plain Lua test: an opponent's brief drop shows no overlay; one that outlasts the
--- grace period does, and their return closes it.
+-- grace period does, and their return closes it. In a run the timer box counts down instead.
 -- Run from the repo root: luajit tests/unit/disconnect_grace_test.lua
 local noop = function() end
 local events, overlays, exits = {}, {}, 0
@@ -26,6 +26,8 @@ G = {
 	FUNCS = { exit_overlay_menu = function() exits = exits + 1; G.OVERLAY_MENU = nil end },
 }
 Event = function(t) return t end
+local now = 0
+love = { timer = { getTime = function() return now end } }
 PVP.UI.UTILS.overlay_message = function(text)
 	overlays[#overlays + 1] = text
 	G.OVERLAY_MENU = {}
@@ -91,5 +93,27 @@ MPAPI.current = nil -- the player left the lobby during the grace period
 run_events()
 check("a left lobby shows no overlay", #overlays, 2)
 MPAPI.current = lobby
+lobby.handlers.PLAYER_RECONNECTED("opp")
+run_events()
+
+-- In a run with a timer.
+PVP.current_target_id = function()
+	return "opp"
+end
+G.STAGE, PVP.LOBBY.config.timer, lobby.grace_seconds = G.STAGES.RUN, true, 90
+lobby.handlers.PLAYER_DISCONNECTED("opp")
+now = 30
+run_events()
+check("in a run the timer box replaces the overlay", #overlays, 2)
+local id, seconds_left = PVP.current_disconnect()
+check("the opponent's disconnect timer shows", id, "opp")
+check("it counts down the seat's grace", seconds_left, 60)
+lobby.handlers.CONNECTION_DROPPED()
+id, seconds_left = PVP.current_disconnect()
+check("this player's own disconnect comes first", id, "me")
+check("own countdown starts at its drop", seconds_left, 90)
+lobby.handlers.CONNECTION_RESTORED()
+lobby.handlers.PLAYER_RECONNECTED("opp")
+check("everyone back: no disconnect timer", PVP.current_disconnect(), nil)
 
 if failures > 0 then os.exit(1) end
