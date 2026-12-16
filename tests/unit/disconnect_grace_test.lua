@@ -15,6 +15,7 @@ PVP = {
 	AnteTimer = { on_opponent_back = noop },
 	reconcile_round = noop,
 	referee_on_player_reconnected = noop,
+	resend_round_score = noop,
 	reset_game_states = noop,
 	force_lobby_options = noop,
 	version = "1.0.3",
@@ -66,6 +67,14 @@ local function run_events()
 	events = {}
 	for _, e in ipairs(due) do e.func() end
 end
+
+-- The state resend for a player who crashed.
+local resent = {}
+PVP.referee_on_player_reconnected = function(id) resent[#resent + 1] = id end
+lobby.handlers.PLAYER_CATCHING_UP("opp", true)
+check("nothing is resent while they catch up", #resent, 0)
+lobby.handlers.PLAYER_CATCHING_UP("opp", false)
+check("the match state is resent once they caught up", resent[1], "opp")
 
 lobby.handlers.PLAYER_DISCONNECTED("opp")
 check("a drop waits out the grace period", #overlays, 0)
