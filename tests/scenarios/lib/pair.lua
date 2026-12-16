@@ -159,9 +159,13 @@ function P.lobby(gamemode, configure)
 							PVP.LOBBY.setting_choices[setting.key] = PVP.lobby_setting_get(setting, config)
 						end
 						PVP.resolve_current_lobby_settings()
-						P.note(("lobby config: pvp_start_round=%s timer=%s timer_base_seconds=%s"):format(
-							tostring(config.pvp_start_round), tostring(config.timer), tostring(config.timer_base_seconds)
-						))
+						P.note(
+							("lobby config: pvp_start_round=%s timer=%s timer_base_seconds=%s"):format(
+								tostring(config.pvp_start_round),
+								tostring(config.timer),
+								tostring(config.timer_base_seconds)
+							)
+						)
 					end
 				end
 				lobby():set_metadata(PVP.pvp_lobby_metadata(gamemode, PVP.LobbyAccess.PRIVATE))
@@ -311,6 +315,13 @@ local function shop_settled()
 end
 P.shop_settled = shop_settled
 
+local function leave_round()
+	if G.CONTROLLER.locked then return end
+	local button = G.STATE == G.STATES.ROUND_EVAL and find_button("cash_out_button")
+		or G.STATE == G.STATES.SHOP and shop_settled() and find_button("next_round_button")
+	if button then button:click() end
+end
+
 -- From round eval: cash out and leave the shop, until the next blind select or
 -- until stop() (e.g. an overlay that gates the shop).
 function P.next_round(stop)
@@ -318,15 +329,34 @@ function P.next_round(stop)
 		until_ = function()
 			P.note_state()
 			if stop and stop() then return true end
-			if not G.CONTROLLER.locked then
-				local button = G.STATE == G.STATES.ROUND_EVAL and find_button("cash_out_button")
-					or G.STATE == G.STATES.SHOP and shop_settled() and find_button("next_round_button")
-				if button then button:click() end
-			end
+			leave_round()
 			return G.STATE == G.STATES.BLIND_SELECT and G.blind_select_opts ~= nil
 		end,
 		timeout = 60,
 	}
+end
+
+-- Plays `cards` leftmost cards. The state and hands_left change a few frames after a
+-- play, so played_at keeps it to one play per hand.
+local played_at
+local function play_hand(cards)
+	local left = G.GAME.current_round.hands_left
+	if G.STATE ~= G.STATES.SELECTING_HAND then played_at = nil end
+	if
+		G.STATE == G.STATES.SELECTING_HAND
+		and left > 0
+		and left ~= played_at
+		and #G.hand.cards > 0
+		and not G.CONTROLLER.locked
+	then
+		played_at = left
+		G.hand:unhighlight_all()
+		for i = 1, math.min(cards, #G.hand.cards) do
+			G.hand:add_to_highlighted(G.hand.cards[i], true)
+		end
+		P.note("play hand, hands_left=" .. left)
+		G.FUNCS.play_cards_from_highlighted()
+	end
 end
 
 -- Readies for the PvP boss, runs any between steps, then
@@ -335,7 +365,6 @@ end
 -- seed doesn't make every blind a tie.
 function P.play_pvp_blind(between)
 	local cards = role == "host" and 5 or 1
-	local played_at
 	local ready = {
 		until_ = function()
 			local button = boss_button()
@@ -357,24 +386,7 @@ function P.play_pvp_blind(between)
 		wait = 0.2,
 		until_ = function()
 			P.note_state()
-			-- The state and hands_left change a few frames after a play, so
-			-- played_at keeps it to one play per hand.
-			local left = G.GAME.current_round.hands_left
-			if
-				G.STATE == G.STATES.SELECTING_HAND
-				and left > 0
-				and left ~= played_at
-				and #G.hand.cards > 0
-				and not G.CONTROLLER.locked
-			then
-				played_at = left
-				G.hand:unhighlight_all()
-				for i = 1, math.min(cards, #G.hand.cards) do
-					G.hand:add_to_highlighted(G.hand.cards[i], true)
-				end
-				P.note("play hand, hands_left=" .. G.GAME.current_round.hands_left)
-				G.FUNCS.play_cards_from_highlighted()
-			end
+			play_hand(cards)
 			return G.STATE == G.STATES.ROUND_EVAL or G.STATE == G.STATES.SHOP or G.STATE == G.STATES.GAME_OVER
 		end,
 		timeout = 180,
@@ -382,6 +394,72 @@ function P.play_pvp_blind(between)
 			S.check(true, role .. " PvP blind resolved, state " .. tostring(G.STATE))
 		end,
 	})
+end
+
+-- The button with this callback anywhere inside a UIBox.
+function P.find_by_callback(box, name)
+	local function walk(node)
+		if node.config.button == name then return node end
+		for _, child in pairs(node.children) do
+			local found = walk(child)
+			if found then return found end
+		end
+	end
+	return box and box.UIRoot and walk(box.UIRoot)
+end
+
+function P.locked()
+	for _, held in pairs(G.CONTROLLER.locks) do
+		if held then return true end
+	end
+	return G.CONTROLLER.locked
+end
+
+local function skip_pack()
+	for _, box in ipairs(G.I.UIBOX) do
+		local button = P.find_by_callback(box, "skip_booster")
+		if button then return button:click() end
+	end
+end
+
+-- Plays with real buttons only, so a rejoin can replay it: skips Small and Big (or
+-- fails Small with one-card hands), readies for the PvP boss, plays it, leaves the
+-- shop, and so on until stop().
+function P.play_until(stop, fail_small)
+	return {
+		timeout = 400,
+		until_ = function()
+			P.note_state()
+			if stop() or G.STATE == G.STATES.GAME_OVER then return true end
+			if P.locked() then return false end
+			if G.pack_cards and G.pack_cards.cards and G.pack_cards.cards[1] then
+				skip_pack()
+			elseif G.STATE == G.STATES.BLIND_SELECT and G.blind_select_opts then
+				local deck = G.GAME.blind_on_deck
+				if deck == "Boss" then
+					local button = boss_button()
+					if button and button.config.button == "mp_toggle_ready" and not PVP.GAME.ready_blind then
+						button:click()
+					end
+				elseif deck then
+					local callback = fail_small and "select_blind" or "skip_blind"
+					local button = P.find_by_callback(G.blind_select_opts[deck:lower()], callback)
+					if button then button:click() end
+				end
+			else
+				leave_round()
+				play_hand(role == "host" and not fail_small and 5 or 1)
+			end
+			return false
+		end,
+	}
+end
+
+-- Plays until this ante's PvP blind is over.
+function P.play_through(ante)
+	return P.play_until(function()
+		return G.GAME.round_resets.ante > ante
+	end)
 end
 
 -- The fields both clients must agree on. Per-player fields are keyed by role
