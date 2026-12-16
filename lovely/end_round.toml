@@ -130,9 +130,9 @@ if G.GAME.round_resets.temp_handsize then G.hand:change_size(-G.GAME.round_reset
 '''
 position = 'before'
 payload = '''
-if PVP.LOBBY.code then
+if PVP.LOBBY.code or PVP.SP.playback_gamemode then
 	PVP.GAME.furthest_blind = (temp_furthest_blind > PVP.GAME.furthest_blind) and temp_furthest_blind or PVP.GAME.furthest_blind
-	PVP.ACTIONS.set_furthest_blind(PVP.GAME.furthest_blind)
+	if PVP.LOBBY.code then PVP.ACTIONS.set_furthest_blind(PVP.GAME.furthest_blind) end
 
 	PVP.GAME.pincher_index = PVP.GAME.pincher_index + 1
 end
