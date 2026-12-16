@@ -796,6 +796,8 @@ local function action_start_ante_timer(p)
 	end
 	if from_nemesis then
 		PVP.GAME.nemesis_timer_started = true
+		-- It ran out while this player's game was closed.
+		if time == 0 and not PVP.timer_is_local() then PVP.AnteTimer.on_run_out() end
 	else
 		PVP.GAME.timer_started = true
 	end
