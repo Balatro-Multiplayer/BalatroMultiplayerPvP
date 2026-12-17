@@ -140,6 +140,7 @@ local sticker_x_pos = {
 	b_mp_gradient = 20,
 	b_mp_heidelberg = 21,
 	b_mp_echodeck = 22,
+	b_mp_bingbong = 23,
 }
 
 -- Reject unsupported recipes as a whole: every player must apply the same decks.
