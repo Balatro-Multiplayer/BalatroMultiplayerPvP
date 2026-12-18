@@ -194,7 +194,8 @@ return {
 				name = "Let's Go Gambling",
 				text = {
 					"{C:green}#1# in #2#{} chance for",
-					"{X:mult,C:white}X#3#{} Mult and {C:money}$#4#{}",
+					"{X:mult,C:white}X#3#{} Mult and {C:money}$#4#{},",
+					"rolled separately in {C:attention}PvP Blind",
 					"{C:green}#5# in #6#{} chance to give",
 					"your {X:purple,C:white}Nemesis{} {C:money}$#7#{} in {C:attention}PvP Blind",
 				},

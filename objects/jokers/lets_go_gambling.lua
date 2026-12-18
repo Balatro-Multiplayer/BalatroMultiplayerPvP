@@ -49,10 +49,25 @@ MPAPI.Joker({
 			and not PVP.is_phantom(card)
 		then
 			local returns = nil
-			if SMODS.pseudorandom_probability(card, "j_mp_lets_go_gambling", 1, card.ability.extra.odds) then
+			local money_hit = SMODS.pseudorandom_probability(card, "j_mp_lets_go_gambling", 1, card.ability.extra.odds)
+			local xmult_hit = money_hit
+			if PVP.is_pvp_boss() then
+				-- Keyed by hands left so both players' last hands match, even with different hand counts.
+				xmult_hit = SMODS.pseudorandom_probability(
+					card,
+					"j_mp_lets_go_gambling_xmult"
+						.. PVP.order_round_based(true)
+						.. "_"
+						.. G.GAME.current_round.hands_left,
+					1,
+					card.ability.extra.odds,
+					"j_mp_lets_go_gambling"
+				)
+			end
+			if money_hit or xmult_hit then
 				returns = {}
-				returns.x_mult = card.ability.extra.xmult
-				returns.dollars = card.ability.extra.dollars
+				returns.x_mult = xmult_hit and card.ability.extra.xmult or nil
+				returns.dollars = money_hit and card.ability.extra.dollars or nil
 			end
 			if
 				PVP.is_pvp_boss()
