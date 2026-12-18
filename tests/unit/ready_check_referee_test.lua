@@ -399,6 +399,11 @@ test("a Ready lost before host delivery retries through the real button/router",
 	equal(PVP.GAME.ready_blind, true)
 	equal(PVP.GAME.next_blind_context, button)
 	equal(messages("pvp_ready_blind"), 0)
+	-- With the opponent ready too, a second press must not unready.
+	PVP.GAME.enemy = { location_type = "loc_ready" }
+	G.FUNCS.mp_toggle_ready(button)
+	equal(PVP.GAME.ready_blind, true)
+	PVP.GAME.enemy = nil
 	lobby.disconnected = false
 	PVP.referee_on_entry_sync("a", intent(true))
 	Game:update(2)

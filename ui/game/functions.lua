@@ -12,6 +12,8 @@ G.FUNCS.pvp_ready_button = function(e)
 end
 
 function G.FUNCS.mp_toggle_ready(e)
+	-- Both ready: the blind is starting. An Unready now would cancel it and resume the Ante timer.
+	if PVP.GAME.ready_blind and PVP.GAME.enemy.location_type == "loc_ready" then return end
 	PVP.match_log("trace", "Toggling Ready")
 	PVP.GAME.ready_blind = not PVP.GAME.ready_blind
 	PVP.GAME.ready_blind_text = PVP.GAME.ready_blind and localize("b_unready") or localize("b_ready")
