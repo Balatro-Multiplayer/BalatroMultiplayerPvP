@@ -12,10 +12,13 @@ function D.forecast(state, ante)
 			.. milestone
 			.. ": "
 			.. localize("k_almanac_deck_draft")
-			.. " — "
+			.. " - "
 			.. localize(status)
 	end
-	lines[#lines + 1] = localize("k_almanac_rule_schedule")
+	if not PVP.SHARED_RULES.enabled(MPAPI.get_current_lobby()) then return lines end
+	for line in localize("k_almanac_rule_schedule"):gmatch("[^\n]+") do
+		lines[#lines + 1] = line
+	end
 	local round = G.GAME and G.GAME.pvp_shared_rules
 	if round and round.ante == ante and round.phase ~= PVP.SHARED_RULES.Round.Phase.FINISHED then
 		for _, key in ipairs(round.rules) do

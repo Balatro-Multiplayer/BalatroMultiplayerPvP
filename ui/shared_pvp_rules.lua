@@ -8,7 +8,7 @@ local function row(text, scale)
 end
 
 function R.show_result(result)
-	local rows = { row("THIS PVP: BOTH PLAYERS", 0.5) }
+	local rows = { row(localize("k_almanac_boss_reveal"), 0.5) }
 	for _, key in ipairs(result.rules) do
 		local def = R.definitions[key]
 		rows[#rows + 1] = row(def.label, 0.45)
@@ -23,9 +23,11 @@ function R.show()
 	if not offer then return end
 	local remaining = math.max(0, math.ceil((offer.ms_left or 0) / 1000 - (love.timer.getTime() - offer.received_at)))
 	local rows = {
-		row("SHARED PVP RULES", 0.5),
-		row(offer.locked and "Choice locked. Waiting for opponent." or ("Pick one: " .. remaining .. " seconds")),
-		row("Both rules affect both players. Matching picks add a random second rule."),
+		row(localize("k_almanac_boss_title"), 0.5),
+		row(offer.locked and localize("k_almanac_rule_locked")
+			or localize({ type = "variable", key = "k_almanac_countdown", vars = { remaining } })),
+		row(localize("k_almanac_boss_both")),
+		row(localize("k_almanac_boss_match")),
 	}
 	for _, key in ipairs(offer.choices) do
 		local def = R.definitions[key]

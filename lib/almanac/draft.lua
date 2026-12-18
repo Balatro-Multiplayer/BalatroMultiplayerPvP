@@ -116,7 +116,7 @@ end
 function D.can_acquire(key)
 	local config = G.P_CENTERS[key].config
 	if G.GAME.round_resets.hands + (config.hands or 0) < 1 then
-		return nil, "This deck would leave fewer than one hand."
+		return nil, "You need at least 1 hand per round."
 	end
 	return true
 end
@@ -144,12 +144,17 @@ add("b_black", 3, { "+1 Joker slot.", "-1 hand each round." }, function()
 	resource("hands", config.hands)
 	G.jokers.config.card_limit = G.jokers.config.card_limit + config.joker_slot
 end)
-add("b_magic", 2, { "Gain Crystal Ball if unowned.", "Gain 2 Fools, even if full." }, configured_grants)
-add("b_nebula", 2, { "Gain Telescope if unowned.", "-1 consumable slot." }, function(key)
+add(
+	"b_magic",
+	2,
+	{ "Gain Crystal Ball if you", "don't have it. Gain 2 copies", "of The Fool, even without room." },
+	configured_grants
+)
+add("b_nebula", 2, { "Gain Telescope if you", "don't have it.", "-1 consumable slot." }, function(key)
 	configured_grants(key)
 	G.consumeables.config.card_limit = G.consumeables.config.card_limit + G.P_CENTERS[key].config.consumable_slot
 end)
-add("b_ghost", 3, { "Spectrals may appear in shops.", "Gain a Hex, even if full." }, function(key)
+add("b_ghost", 3, { "Spectral cards may appear", "in shops. Gain Hex,", "even without room." }, function(key)
 	G.GAME.spectral_rate = G.P_CENTERS[key].config.spectral_rate
 	configured_grants(key)
 end)
@@ -183,7 +188,7 @@ add("b_painted", 3, { "+2 hand size.", "-1 Joker slot.", "Existing Jokers are ke
 	G.hand:change_size(config.hand_size)
 	G.jokers.config.card_limit = G.jokers.config.card_limit + config.joker_slot
 end)
-add("b_anaglyph", 2, { "After each future Boss Blind,", "gain a Double Tag." }, function() end)
+add("b_anaglyph", 2, { "Gain a Double Tag after", "each Boss Blind." }, function() end)
 add(
 	"b_erratic",
 	2,
@@ -201,7 +206,7 @@ add(
 add(
 	"b_mp_violet",
 	2,
-	{ "+1 voucher offer per shop.", "30% voucher discount in ante 2.", "No discount from ante 3 onward." },
+	{ "+1 Voucher per shop.", "Vouchers are 30% off", "during Ante 2 only." },
 	function()
 		SMODS.change_voucher_limit(1)
 		G.GAME.modifiers.mp_violet = true
@@ -210,17 +215,22 @@ add(
 add(
 	"b_mp_indigo",
 	5,
-	{ "+1 choice from Booster Packs.", "Cannot skip usable choices.", "No future Red Card offers." },
+	{ "+1 choice from Booster Packs.", "You can't skip if you can", "still pick.", "No future Red Card offers." },
 	function()
 		G.GAME.modifiers.mp_indigo = true
 		G.GAME.modifiers.booster_choice_mod = (G.GAME.modifiers.booster_choice_mod or 0) + 1
 		G.GAME.banned_keys.j_red_card = true
 	end
 )
-add("b_mp_orange", 2, { "Open a free Giga Standard Pack.", "Gain 2 Hanged Men, even if full." }, function(key)
-	configured_grants(key)
-	G.GAME.almanac_draft.pack_due = true
-end)
+add(
+	"b_mp_orange",
+	2,
+	{ "Open a free Giga Standard Pack.", "Gain 2 copies of The Hanged Man,", "even without room." },
+	function(key)
+		configured_grants(key)
+		G.GAME.almanac_draft.pack_due = true
+	end
+)
 add(
 	"b_mp_oracle",
 	5,
@@ -236,7 +246,7 @@ add(
 add(
 	"b_mp_gradient",
 	5,
-	{ "Adjacent ranks count for", "supported Joker effects.", "Poker hands are unchanged." },
+	{ "For some Jokers, cards also", "count as one rank higher", "or lower.", "Poker hands are unchanged." },
 	function()
 		G.GAME.modifiers.mp_gradient = true
 	end
@@ -250,7 +260,7 @@ add(
 add(
 	"b_mp_echodeck",
 	7,
-	{ "Retrigger playing-card effects.", "Blind scaling increases by 0.2,", "then +0.2 after each Boss." },
+	{ "Retrigger playing cards.", "Blind scaling rises by 0.2", "now and after each Boss Blind." },
 	function()
 		G.GAME.starting_params.ante_scaling = G.GAME.starting_params.ante_scaling + 0.2
 	end

@@ -60,7 +60,7 @@ function V.update(dt)
 							config = {
 								text = "+"
 									.. (V.count - MAX_VISIBLE)
-									.. (V.count == MAX_VISIBLE + 1 and " deck" or " decks"),
+									.. (V.count == MAX_VISIBLE + 1 and " Deck" or " Decks"),
 								scale = 0.25,
 								colour = G.C.WHITE,
 							},
@@ -143,7 +143,7 @@ function V.collection()
 	local acquired = G.GAME.almanac_draft.acquired
 	local pages = math.max(1, math.ceil(#acquired / 6))
 	V.page = math.max(1, math.min(V.page, pages))
-	local rows = { text_row("YOUR ALMANAC DECK - " .. #acquired .. " acquired", 0.4) }
+	local rows = { text_row(localize({ type = "variable", key = "k_almanac_added", vars = { #acquired } }), 0.4) }
 	if #acquired == 0 then rows[#rows + 1] = text_row("Your first choice arrives in Ante 2.") end
 	for start = (V.page - 1) * 6 + 1, math.min(V.page * 6, #acquired), 3 do
 		local columns = {}
@@ -172,7 +172,7 @@ function V.collection()
 					},
 				}
 			end
-			for _, line in ipairs(definition and definition.lines or { "Deck definition unavailable." }) do
+			for _, line in ipairs(definition and definition.lines or { localize("k_almanac_missing") }) do
 				nodes[#nodes + 1] = text_row(line, 0.23)
 			end
 			columns[#columns + 1] = {

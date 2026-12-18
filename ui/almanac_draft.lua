@@ -20,7 +20,7 @@ function D.preview(key)
 		{ "Discards", config.discards, G.GAME.round_resets.discards },
 		{ "Joker slots", config.joker_slot, G.jokers.config.card_limit },
 		{ "Hand size", config.hand_size, G.hand.config.card_limit },
-		{ "Tray slots", config.consumable_slot, G.consumeables.config.card_limit },
+		{ "Consumable slots", config.consumable_slot, G.consumeables.config.card_limit },
 	}) do
 		if item[2] then parts[#parts + 1] = item[1] .. ": " .. item[3] .. " -> " .. (item[3] + item[2]) end
 	end
@@ -42,12 +42,12 @@ function D.show()
 	local state = G.GAME.almanac_draft
 	if not state or not state.pending or state.busy then return end
 	local pending = state.pending
-	local title = row("YOUR ALMANAC DECK", 0.48)
+	local title = row(localize("k_almanac_your_deck"), 0.48)
 	title.config.button, title.config.hover = "pvp_almanac_inspect", true
 	title.config.tooltip = { title = "Your deck", text = { "Click to inspect your playing cards." } }
 	local contents = { title }
 	if #state.acquired == 0 then
-		contents[#contents + 1] = row("No decks yet.")
+		contents[#contents + 1] = row(localize("k_almanac_empty"))
 	else
 		-- Unlimited acquisitions; wrap the identity list instead of clipping it.
 		for i = 1, #state.acquired, 4 do
@@ -58,7 +58,7 @@ function D.show()
 			contents[#contents + 1] = row(table.concat(names, " + "), 0.27)
 		end
 	end
-	contents[#contents + 1] = row("ADD A DECK - ANTE " .. pending.ante, 0.4)
+	contents[#contents + 1] = row(localize({ type = "variable", key = "k_almanac_add", vars = { pending.ante } }), 0.4)
 	local columns = {}
 	for _, key in ipairs(pending.choices) do
 		local center = G.P_CENTERS[key]
@@ -97,12 +97,14 @@ function D.show()
 		if preview then contents[#contents + 1] = row(preview, 0.27) end
 		local allowed, reason = D.can_acquire(pending.selected)
 		if allowed then
-			contents[#contents + 1] = row("Click again to add " .. name(pending.selected) .. ".", 0.27)
+			contents[#contents + 1] = row(localize({
+				type = "variable", key = "k_almanac_confirm", vars = { name(pending.selected) },
+			}), 0.27)
 		else
 			contents[#contents + 1] = row(reason, 0.28, G.C.RED)
 		end
 	else
-		contents[#contents + 1] = row("Click to select. Click again to add.", 0.27)
+		contents[#contents + 1] = row(localize("k_almanac_preview"), 0.27)
 	end
 	local any_available = false
 	for _, key in ipairs(pending.choices) do
@@ -111,7 +113,7 @@ function D.show()
 	if not any_available then
 		contents[#contents + 1] = UIBox_button({
 			button = "pvp_almanac_pass",
-			label = { "No safe acquisition - continue" },
+			label = { localize("k_almanac_skip") },
 			minw = 5,
 		})
 	end

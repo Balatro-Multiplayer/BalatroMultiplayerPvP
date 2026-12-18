@@ -359,7 +359,7 @@ end
 
 G.FUNCS.pvp_almanac_explanation = function()
 	local sections = {}
-	for _, key in ipairs({ "mp_almanac_deck_rules", "mp_almanac_boss_rules" }) do
+	for _, key in ipairs({ "mp_almanac_stake_rules", "mp_almanac_deck_rules", "mp_almanac_boss_rules" }) do
 		local lines = {}
 		localize({ type = "other", key = key, nodes = lines, default_col = G.C.UI.TEXT_LIGHT })
 		local rows = {}
@@ -368,8 +368,8 @@ G.FUNCS.pvp_almanac_explanation = function()
 		end
 		sections[#sections + 1] = {
 			n = G.UIT.R,
-			config = { align = "cm", padding = 0.15 },
-			nodes = { { n = G.UIT.C, config = { align = "cm", padding = 0.03 }, nodes = rows } },
+			config = { align = "cm", padding = 0.06 },
+			nodes = { { n = G.UIT.C, config = { align = "cm", padding = 0.02 }, nodes = rows } },
 		}
 	end
 	-- Use the deck atlas without creating a playable Back or touching draft state.
@@ -387,7 +387,7 @@ G.FUNCS.pvp_almanac_explanation = function()
 					{ n = G.UIT.C, config = { align = "cm", padding = 0.1 }, nodes = sections },
 				} },
 				{ n = G.UIT.R, config = { align = "cm", padding = 0.1 }, nodes = {
-					{ n = G.UIT.T, config = { text = localize("k_almanac_baseline"), scale = 0.3, colour = G.C.UI.TEXT_LIGHT } },
+					{ n = G.UIT.T, config = { text = localize("k_almanac_play_now"), scale = 0.3, colour = G.C.UI.TEXT_LIGHT } },
 				} },
 			},
 		}),

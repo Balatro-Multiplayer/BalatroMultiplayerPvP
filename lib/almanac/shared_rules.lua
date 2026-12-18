@@ -98,7 +98,7 @@ R.Rule({
 R.Rule({
 	key = "psychic",
 	label = "The Psychic",
-	text = "Must play exactly 5 cards.",
+	text = "Play exactly 5 cards per hand.",
 	ante = 3,
 	debuff_hand = function(_, cards)
 		return #cards ~= 5
@@ -108,7 +108,7 @@ R.Rule({
 R.Rule({
 	key = "house",
 	label = "The House",
-	text = "Initial hand drawn face down.",
+	text = "First hand drawn face down.",
 	ante = 3,
 	stay_flipped = function(_, area)
 		return area == G.hand and G.GAME.current_round.hands_played == 0 and G.GAME.current_round.discards_used == 0
@@ -152,7 +152,7 @@ R.Rule({
 R.Rule({
 	key = "glass_cannon",
 	label = "Glass Cannon",
-	text = "-2 hands (minimum 1); X4 Mult.",
+	text = "-2 hands (minimum 1). X4 Mult.",
 	ante = 3,
 	set_blind = function()
 		local hands = G.GAME.current_round.hands_left
@@ -192,7 +192,7 @@ R.Rule({
 R.Rule({
 	key = "leaf",
 	label = "Verdant Leaf",
-	text = "Playing cards debuffed until you sell a Joker.",
+	text = "All playing cards are debuffed until you sell a Joker.",
 	ante = 4,
 	recalc_debuff = function()
 		return true
@@ -207,7 +207,7 @@ R.Rule({
 R.Rule({
 	key = "hook",
 	label = "The Hook",
-	text = "Discard 2 random held cards after each played hand.",
+	text = "After each hand, discard 2 random cards still in hand.",
 	ante = 5,
 	press_play = function(self)
 		self:queue(function()

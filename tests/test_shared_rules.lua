@@ -400,11 +400,17 @@ PVP.update_referee_checkpoint = function() end
 PVP.current_target_id = function()
 	return "b"
 end
+local misc = dofile("localization/en-us.lua").misc
+localize = function(args)
+	if type(args) == "string" then return misc.dictionary[args] end
+	return (misc.v_dictionary[args.key]:gsub("#1#", tostring(args.vars[1])))
+end
 local offer = MPAPI.ActionTypes.pvp_rules_offer.on_receive
 offer(nil, "b", { id = "OFFER", choices = { "club", "head", "arm", "house" }, ms_left = 10000 })
 check(R.offer == nil, "Forged non-host offer ignored")
 offer(nil, "a", { id = "OFFER", choices = { "club", "head", "arm", "house" }, ms_left = 10000 })
-check(R.offer and #G.OVERLAY_MENU.contents == 7, "Offer builds four real choice controls")
+check(R.offer and #G.OVERLAY_MENU.contents == 8, "Offer builds four real choice controls")
+check(G.OVERLAY_MENU.contents[2].nodes[1].config.text == "Pick 1: 10s", "offer shows the time to pick one effect")
 G.FUNCS.pvp_shared_pick({ config = { ref_table = { key = "club" } } })
 check(sends[#sends].key == "pvp_rules_pick" and sends[#sends].params.rule == "club", "Click sends offered rule request")
 local result = { id = "RESOLVED", ante = 5, rules = { "tooth", "house" } }

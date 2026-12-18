@@ -14,7 +14,7 @@ dofile("objects/decks/03_almanac.lua")
 check(back.key == "almanac" and back.atlas == "mp_almanac_back", "deck and atlas IDs use the Almanac name")
 check(back.loc_txt.name == "Almanac", "deck is named Almanac")
 local text = table.concat(back.loc_txt.text, " "):gsub("{[^}]*}", "")
-check(text == "At Antes 2, 3, 5 and 7, choose 1 of 3 Decks. Keep their effects.", "approved deck copy")
+check(text == "At Antes 2, 3, 5 and 7, choose 1 of 3 Decks. Add its effects to yours.", "approved deck copy")
 
 local dictionary = dofile("localization/en-us.lua").misc.dictionary
 localize = function(key)
@@ -107,11 +107,22 @@ G.FUNCS.pvp_almanac_explanation()
 check(overlay.snap_back == true, "overlay uses the standard Back / Escape navigation")
 check(sprite.atlas == G.ASSET_ATLAS.mp_almanac_back, "overlay uses the Almanac art")
 check(math.abs(sprite.width / sprite.height - 71 / 95) < 0.001, "deck art keeps its aspect ratio")
-check(table.concat(localized, ",") == "mp_almanac_deck_rules,mp_almanac_boss_rules", "overlay explains both deck and boss choices")
+check(
+	table.concat(localized, ",") == "mp_almanac_stake_rules,mp_almanac_deck_rules,mp_almanac_boss_rules",
+	"overlay explains Stake, Deck and Boss picks in play order"
+)
 check(overlay.contents[1].nodes[1].config.text == "Almanac", "overlay is titled Almanac")
+check(overlay.contents[3].nodes[1].config.text:find("Create Lobby"), "preview points to private play")
 localize = base_localize
 local casual = PVP.build_find_game_ui("casual")
 for _, item in ipairs(casual.definition.nodes[2].items) do
 	check(item.id ~= "almanac_preview", "Almanac is not listed in Casual")
 end
+G.localization = { misc = { dictionary = dictionary } }
+PVP.lobby = {}
+dofile("rulesets/_rulesets.lua")
+dofile("ui/lobby/mode_banner.lua")
+local tooltip = PVP.lobby_mode_tooltip_lines(PVP.ruleset_description(PVP.RulesetKey.ALMANAC))
+check(tooltip[1] == "Expanded, but your deck keeps growing", "Almanac has a lobby tooltip")
+check(tooltip[#tooltip] == "Both apply to both players.", "tooltip ends with the shared effects")
 print("Almanac identity: " .. checks .. " checks passed")

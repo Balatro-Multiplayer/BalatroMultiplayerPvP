@@ -17,7 +17,7 @@ SMODS.Back({
 		text = {
 			"At Antes {C:attention}2, 3, 5 and 7{},",
 			"choose {C:attention}1{} of {C:attention}3 Decks{}.",
-			"Keep their effects.",
+			"Add its effects to yours.",
 		},
 	},
 	apply = function()

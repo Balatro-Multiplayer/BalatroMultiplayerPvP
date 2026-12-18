@@ -506,7 +506,10 @@ MPAPI.ActionType = function(def)
 end
 MPAPI.sendWarnMessage = function() end
 G.C.UI = { TEXT_LIGHT = {} }
-PVP.SHARED_RULES = { definitions = {} }
+PVP.SHARED_RULES = {
+	definitions = {},
+	enabled = function(lobby) return lobby.code ~= nil end,
+}
 dofile("pvp_api/actions/_helpers.lua")
 dofile("pvp_api/actions/almanac.lua")
 dofile("ui/almanac_forecast.lua")
@@ -563,12 +566,16 @@ receive(nil, "a", params)
 D.gate()
 check(G.GAME.round_resets.hands == 5, "recovered commitment remains exactly once")
 local prior_pending, prior_acquired = state.pending, #state.acquired
+local dictionary = dofile("localization/en-us.lua").misc.dictionary
+localize = function(key) return dictionary[key] or key end
 local forecast = D.forecast(state, 2)
-check(#forecast == 6 and forecast[2]:find("k_almanac_complete"), "forecast shows completed milestone and full schedule")
+check(#forecast == 7 and forecast[2]:find("Deck pick - Complete", 1, true), "forecast shows completed milestone and full schedule")
+check(forecast[7]:find("1 Boss effect"), "each player picks one effect")
 check(
 	state.pending == prior_pending and #state.acquired == prior_acquired,
 	"forecast never generates offers or acquisitions"
 )
 network_lobby.code = nil
 check(not D.networked(), "practice and replay retain the local draft path")
+check(#D.forecast(state, 2) == 5, "Deck-only practice does not advertise Boss effects")
 print("Almanac draft: " .. checks .. " checks passed")
