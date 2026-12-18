@@ -30,8 +30,7 @@ elseif v.id == 'mp_ante_scaling' then
 	self.GAME.starting_params.ante_scaling = v.value'''
 match_indent = true
 
-# A Cocktail with a challenge: the game sets the challenge up first, then the
-# Cocktail's decks build on top of it.
+# A Cocktail's challenge is set up first, so its decks build on top of it.
 [[patches]]
 [patches.pattern]
 target = "game.lua"

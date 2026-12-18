@@ -51,7 +51,7 @@ local function hook(orig, type)
 	return function(...)
 		local temp = G.P_CENTER_POOLS[type]
 		if PVP.should_hide_mp_content() then G.P_CENTER_POOLS[type] = G.P_CENTER_POOLS[type .. "_non_mp"] end
-		if type == "Back" and G.P_CENTERS and G.P_CENTERS.b_challenge then
+		if type == "Back" then
 			G.P_CENTER_POOLS[type] = PVP.with_challenge_deck(G.P_CENTER_POOLS[type])
 		end
 		local results = orig(...)

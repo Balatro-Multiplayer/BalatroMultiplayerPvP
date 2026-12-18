@@ -1,14 +1,11 @@
--- The Challenge Deck: Select opens vanilla's challenge screen, with only
--- the challenges every player has, Select in place of Play, and Back returning to
--- the deck select. The pick is also what the Cocktail's Challenge Deck adds.
+-- The Challenge Deck's challenge is picked on vanilla's challenge screen, with Select in place of Play.
 
 local pick = { building = false }
 
 local function picking()
-	return pick.building or (G.OVERLAY_MENU and G.OVERLAY_MENU.mp_challenge_pick) or false
+	return pick.building or (G.OVERLAY_MENU and G.OVERLAY_MENU.mp_challenge_pick)
 end
 
--- Calls fn with t[key] set to value, then restores it, even if fn errors.
 local function with_value(t, key, value, fn, ...)
 	local old = t[key]
 	t[key] = value
@@ -18,12 +15,9 @@ local function with_value(t, key, value, fn, ...)
 	return ret
 end
 
--- Vanilla's and this mod's challenges (this mod's only where the lobby shows its content).
+-- Only the challenges every player has: vanilla's and this mod's.
 function PVP.pickable_challenges()
-	local source = G.CHALLENGES or {}
-	if G.CHALLENGES_non_mp and PVP.should_hide_mp_content and PVP.should_hide_mp_content() then
-		source = G.CHALLENGES_non_mp
-	end
+	local source = PVP.should_hide_mp_content() and G.CHALLENGES_non_mp or G.CHALLENGES
 	local out = {}
 	for _, challenge in ipairs(source) do
 		if not challenge.mod or challenge.mod.id == PVP.id then out[#out + 1] = challenge end
@@ -31,9 +25,7 @@ function PVP.pickable_challenges()
 	return out
 end
 
--- Points every button that calls `from` at `to`, and swaps one text for another.
 local function retarget(node, from, to, text_from, text_to)
-	if type(node) ~= "table" then return end
 	if node.config then
 		if node.config.button == from then node.config.button = to end
 		if text_from and node.config.text == text_from then node.config.text = text_to end
@@ -57,7 +49,6 @@ for _, name in ipairs({ "challenge_list", "challenge_list_page", "challenge_desc
 	G.UIDEF[name] = with_pickable(G.UIDEF[name])
 end
 
--- The deck select, showing this deck.
 function PVP.open_deck_select(deck_name)
 	local open = PVP.LOBBY.code and G.FUNCS.lobby_choose_deck or G.FUNCS.setup_run
 	with_value(PVP, "setup_view_back", deck_name, open, { config = {} })
@@ -75,7 +66,6 @@ G.FUNCS.mp_pvp_challenge_pick_back = function()
 	PVP.open_deck_select("Challenge Deck")
 end
 
--- Picking only chooses the challenge; Select on the Challenge Deck plays it.
 G.FUNCS.mp_pvp_pick_challenge = function(e)
 	local challenge = picking() and PVP.pickable_challenges()[e.config.id]
 	if not challenge then return end
@@ -93,8 +83,7 @@ G.FUNCS.start_run = function(e, args)
 	return start_run_ref(e, args)
 end
 
--- Select on the Challenge Deck plays its picked challenge (in a lobby,
--- overrides/run_start.lua publishes it); with none picked yet, the challenge screen.
+-- With no challenge picked yet, Select on the Challenge Deck opens the challenge screen.
 local start_setup_run_ref = G.FUNCS.start_setup_run
 G.FUNCS.start_setup_run = function(e)
 	if not (G.GAME.viewed_back and G.GAME.viewed_back.name == "Challenge Deck") then return start_setup_run_ref(e) end
