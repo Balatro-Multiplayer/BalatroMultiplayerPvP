@@ -54,7 +54,7 @@ end
 local OLD = {
 	ruleset = "ruleset_mp_expanded", starting_lives = 4, pvp_start_round = 2, gold_on_life_loss = true,
 	no_gold_on_round_loss = false, death_on_round_loss = true, the_order = true, normal_bosses = false,
-	preview_disabled = false, smallerworld = false, trap_cards = false, timer = true, timer_base_seconds = 150,
+	preview_disabled = false, smallerworld = false, trap_cards = false, bingbong = false, timer = true, timer_base_seconds = 150,
 	timer_increment_seconds = 60, pvp_countdown_seconds = 3, different_seeds = false, different_decks = false,
 	random_loadout = false, custom_seed = "random",
 }
@@ -63,7 +63,7 @@ for k, v in pairs(PVP.VERIFIED_DEFAULTS) do
 	count = count + 1
 	check("verified default " .. k, v, OLD[k])
 end
-check("verified default count", count, 19)
+check("verified default count", count, 20)
 
 -- Metadata keys cover the old hand-kept list.
 local keys = {}

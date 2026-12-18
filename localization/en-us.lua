@@ -1485,6 +1485,8 @@ return {
 			k_pvp_set_pvp_countdown_seconds_desc = "Countdown before a PvP\nblind starts.",
 			k_pvp_set_trap_cards = "Trap Cards",
 			k_pvp_set_trap_cards_desc = "Trap booster packs can\nappear in the shop.",
+			k_pvp_set_bingbong = "Bing Bong",
+			k_pvp_set_bingbong_desc = "Shop and Standard Pack\nplaying cards are duplicated.\nStart with Magic Trick.",
 			k_pvp_set_smallerworld = "Smallerworld",
 			k_pvp_set_smallerworld_desc = "Small World bans applied twice.",
 			k_pvp_pick_role = "Role",
