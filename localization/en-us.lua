@@ -1630,6 +1630,7 @@ return {
 			k_almanac_server_required = "This run needs a server with Almanac drafting support.",
 			k_almanac_two_players = "Almanac requires exactly two players.",
 			k_almanac_nemesis_required = "Use a two-player Nemesis lobby for Almanac.",
+			k_almanac_ruleset_required = "Choose the Almanac ruleset in Lobby Options to play this deck.",
 			k_almanac_stakes_required = "Almanac needs White- and Spectral+ with no incompatible stake cap.",
 			k_almanac_queue_description_1 = "Your deck grows.",
 			k_almanac_queue_description_2 = "The rules get worse.",

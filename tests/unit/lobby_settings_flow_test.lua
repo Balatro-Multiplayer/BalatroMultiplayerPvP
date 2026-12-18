@@ -31,6 +31,8 @@ end
 for _, name in ipairs({ "vanilla", "expanded", "sandbox", "minorleague", "majorleague", "traditional" }) do
 	dofile("rulesets/" .. name .. ".lua")
 end
+dofile("layers/almanac.lua")
+dofile("rulesets/zz_almanac.lua")
 MPAPI.Layer("more_lives", { lobby_settings = { starting_lives = { default = 6 } } })
 PVP.Ruleset({ key = "balanced", layers = { "more_lives" } })
 dofile("lib/lobby_settings.lua")
@@ -56,6 +58,23 @@ local function reset(key)
 end
 
 PVP._pvp_kind, PVP._pvp_gamemode = "private", "pvp_nemesis"
+-- A completed Almanac match leaves its drafted back in the lobby. Switching
+-- rulesets must clear it even for a guest whose Different Decks pick is local.
+fresh()
+PVP.LOBBY.code = "ABCDE"
+set("deck_mode", "different")
+switch(1)
+assert(metadata.ruleset == R.ALMANAC and metadata.shared_pvp_rules and not metadata.different_decks)
+PVP.LOBBY.config.back, PVP.LOBBY.deck.back = "b_mp_almanac", "b_mp_almanac"
+switch(-1)
+assert(metadata.ruleset == R.EXPANDED and not metadata.shared_pvp_rules and metadata.different_decks)
+assert(metadata.deck == "Red Deck" and PVP.LOBBY.deck.back == "Red Deck", "host kept the Almanac back")
+lobby.is_host = false
+PVP.LOBBY.deck.back = "b_mp_almanac"
+PVP.mirror_lobby_metadata(lobby)
+assert(PVP.LOBBY.deck.back == "Red Deck", "guest kept the Almanac back")
+lobby.is_host = true
+
 fresh()
 set("the_order", true) -- Explicitly choose even though it's the base default.
 switch(-2)

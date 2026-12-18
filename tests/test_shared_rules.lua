@@ -262,8 +262,13 @@ lobby.server_features = { shared_pvp_rules = 2 }
 meta.shared_pvp_rules = false
 check(not R.enabled(lobby), "Default games unchanged")
 meta.deck = "Almanac"
-check(R.enabled(lobby), "Almanac always drafts rules without the prototype opt-in switch")
+check(not R.enabled(lobby), "The deck label alone cannot enable shared rules")
+meta.deck = "b_mp_almanac"
+check(not R.enabled(lobby), "The deck key alone cannot enable shared rules")
 meta.deck = nil
+meta.ruleset = "ruleset_mp_almanac"
+check(R.enabled(lobby), "The Almanac ruleset enables shared rules without the prototype opt-in switch")
+meta.ruleset = nil
 meta.shared_pvp_rules = true
 check(not R.Round.resolve({ id = "bad", ante = 3, rules = { "hook", "plant" } }), "Ante gates validated on receipt")
 check(not R.Round.resolve({ id = "bad", ante = 5, rules = { "manacle", "manacle" } }), "No duplicate stacking")

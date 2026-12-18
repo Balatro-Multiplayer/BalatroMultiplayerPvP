@@ -1,14 +1,20 @@
 # almanac-v1: reading guide
 
-The game mode is in `v1.md` and the remaining work in `release-checklist.md`. This file maps the code.
+See [how to play](v1.md) and the [release checklist](release-checklist.md).
 
-The branch is `almanac-v1` in three repos: PvP (this one, ~4.3k lines, mostly tests), Server (~1.5k lines including the regenerated bundle: `nakama/src/lobby/almanac.ts`, `shared_rules.ts`), and API (19 lines: `lobby.server_features` from the snapshot's `serverFeatures`).
+## What switches each draft on
 
-The server owns every decision: deck offers, both players' acquisition histories, rule offers and picks, the 10 s deadline, timeout rolls and resolution. The host only asks for a rule draft to start. Clients apply results and never send offers or their own history. Push back on any change that lets a client decide something.
+- **Stake draft → ruleset.** The [private lobby header](../../ui/lobby/options/actions.lua) selects `ruleset_mp_almanac`. [Run setup](../../pvp_api/actions/run_lifecycle.lua) requests a draft even with Deck Mode locked to Select. The host proposes five stakes; the server runs the bans and pick. On completion the client forces `b_mp_almanac` and clears sleeves and challenges.
+- **Deck drafts → actual deck.** [Applying the back](../../objects/decks/03_almanac.lua) creates `G.GAME.almanac_draft`. At each milestone the [shop/blind-select gate](../../overrides/almanac_draft.lua) rolls locally without a lobby code (including Practice). With a code, it waits for the server's offer and confirmation. There is no local fallback. Cocktail and random loadouts exclude this back.
+- **Boss rules → two-player server lobby.** [The client](../../lib/almanac/shared_rules.lua) requires a server referee and `shared_pvp_rules = 2`, then accepts the Almanac ruleset or a private `shared_pvp_rules = true` flag. The [metadata writer](../../pvp_api/flow.lua) takes the flag from the ruleset. There's no standalone toggle in Lobby Options.
+
+**Why restrict the deck online?** One player's deck choice can't set up a two-player draft. Outside the Almanac ruleset the server won't recognize the internal deck name `b_mp_almanac`, leaving the client waiting at ante 2. The [picker](../../overrides/hide_content.lua) hides the deck, [selection](../../overrides/run_start.lua) rejects it, and [switching rulesets](../../lib/lobby_settings.lua) resets leftover Almanac picks to Red Deck.
+
+**Dependencies.** MultiplayerAPI 1.0.9 merges `lobby_settings` by setting name, preserving Almanac's `deck_mode` lock. Older versions treated the table as a list and dropped the lock. Separately, the API copies the server's `serverFeatures` into `lobby.server_features`. The server must advertise `almanac_draft = 1` and `shared_pvp_rules = 2`. Its `nakama/src/lobby/almanac.ts` and `shared_rules.ts` own online offers, acquisition histories, deadlines, timeout rolls and resolution.
 
 ## Reading order
 
-1. **Entry.** `rulesets/zz_almanac.lua` appends `layers/almanac.lua` to Expanded's `_layer_order`. The layer pins `b_mp_almanac` and turns off sleeves and challenges. `PVP.pvp_start_match` (`pvp_api/flow.lua`) refuses anything except two players in a Nemesis lobby on a server with `almanac_draft = 1` and `shared_pvp_rules = 2`.
+1. **Entry.** `rulesets/zz_almanac.lua` appends `layers/almanac.lua` to Expanded's `_layer_order`. For this ruleset, `PVP.pvp_start_match` (`pvp_api/flow.lua`) checks for two players, Nemesis, both server features and a stake catalogue and cap that allow every variant.
 2. **Stake draft.** `lib/draft.lua` (`almanac_board`, `almanac_tile_order`) is switched on in `pvp_api/actions/run_lifecycle.lua`. The stakes are in `objects/stakes/` (`00_planet`, `01_spectral`, `02_spectralplus`, `zz_white_minus`) and White-'s vouchers are in `overrides/white_minus.lua`.
 3. **Deck draft.** `lib/almanac/draft.lua`. `D.definitions` hand-codes each deck because `Back:apply_to_run` only works at setup. `D.commit` records a pick before applying it, `state.busy` holds `save_run` until the pick has applied, and Orange's Giga pack has its own `pack_due` → `pack_active` checkpoint. Online polling is in `pvp_api/actions/almanac.lua` and the shop/blind-select gate is in `overrides/almanac_draft.lua`.
 4. **Shared rules.** `lib/almanac/shared_rules.lua` defines the rules as Blind-shaped hooks and `shared_rules_round.lua` defines `R.Round` (`resolved` → `active` → `finished`). Dispatch is in `overrides/shared_pvp_rules.lua`. `pvp_api/referee.lua` `start_blind_2p` sends `pvp_rules_open` in place of `pvp_start_blind` from ante 3.

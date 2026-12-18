@@ -8,7 +8,7 @@ PVP = { id = "MultiplayerPvP" }
 G = {
 	FUNCS = {},
 	C = { WHITE = {} },
-	P_CENTERS = { b_mp_almanac = { name = "Almanac" } },
+	P_CENTERS = { b_mp_almanac = { name = "b_mp_almanac" } },
 	P_CENTER_POOLS = { Back = {}, Stake = {} },
 }
 dofile("lib/_random.lua")
@@ -240,7 +240,7 @@ G.E_MANAGER = { add_event = function() end }
 PVP.on_game_start({ seed = "SETUP", stake = 1 })
 check(plan.draft and not plan.votes, "private Almanac drafts stakes without casual votes")
 check(
-	sent.stake == 12 and PVP.LOBBY.deck.back == "Almanac",
+	sent.stake == 12 and PVP.LOBBY.deck.back == "b_mp_almanac",
 	"drafted White- and mandatory deck reach the real run-start path"
 )
 

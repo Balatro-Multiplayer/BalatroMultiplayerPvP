@@ -39,18 +39,10 @@ function R.supported(lobby)
 end
 
 function R.enabled(lobby)
-	return lobby
-		and R.supported(lobby)
-		and MPAPI.has_server_referee(lobby)
-		and #lobby:get_players() == 2
-		and (
-			(lobby:get_metadata() or {}).ruleset == "ruleset_mp_almanac"
-			or (lobby:get_metadata() or {}).deck == "Almanac"
-			or (
-				(lobby:get_metadata() or {}).kind == PVP.LobbyAccess.PRIVATE
-				and (lobby:get_metadata() or {}).shared_pvp_rules == true
-			)
-		)
+	if not R.supported(lobby) or not MPAPI.has_server_referee(lobby) or #lobby:get_players() ~= 2 then return false end
+	local meta = lobby:get_metadata() or {}
+	return meta.ruleset == "ruleset_mp_almanac"
+		or (meta.kind == PVP.LobbyAccess.PRIVATE and meta.shared_pvp_rules == true)
 end
 
 -- Whether `key` is one of the active round's rules and has not been disabled.
