@@ -1,5 +1,4 @@
--- Bing Bong mutator (layers/bingbong.lua) and deck (objects/decks/DD_bingbong.lua):
--- shop buys and pack picks are copied once.
+-- Bing Bong mutator and deck: shop and pack cards are copied once.
 -- Run from the repo root: luajit tests/unit/bingbong_test.lua
 local failures = 0
 local function check(name, got, want)
@@ -138,7 +137,7 @@ local function vanilla_use(e)
 	end
 end
 
--- mode: "mutator" (layer at run start), "deck" (deck apply), "both" or nil (off).
+-- mode: "mutator", "deck", "both" or nil (off).
 local function reset(mode, offers)
 	G = {
 		GAME = {
@@ -164,7 +163,7 @@ local function reset(mode, offers)
 	SMODS.calculate_context = count_hologram
 	dofile("layers/bingbong.lua")
 	dofile("objects/decks/DD_bingbong.lua")
-	-- start_run order: the deck applies first (vouchers too), MPAPI.ApplyBans after.
+	-- Same order as start_run: deck first, then the layer.
 	if mode == "deck" or mode == "both" then
 		for _, v in ipairs(back_def.config.vouchers) do
 			G.GAME.used_vouchers[v] = true
@@ -256,7 +255,7 @@ G.FUNCS.buy_from_shop(button(both_buy))
 flush()
 check("both: one copy", #G.deck.cards, 2)
 
--- Saved run reloaded: ApplyBans runs again, Magic Trick is not given again.
+-- Save reload: no second Magic Trick.
 reset("mutator")
 layer_def.calculate(layer_def, { apply_bans = true })
 flush()

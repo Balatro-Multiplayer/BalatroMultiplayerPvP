@@ -1,7 +1,6 @@
--- Bing Bong mutator on a Red Deck run: Magic Trick is redeemed, a shop buy is copied and
--- Hologram counts both. Offline there's no lobby ruleset, so the layer gets its run-start
--- context directly, as MPAPI.ApplyBans would. Saving is disabled. Needs the Dev mod and
--- BMP_SCENARIO=MultiplayerPvP:bingbong_mutator.
+-- Bing Bong mutator on a Red Deck run: Magic Trick, shop copy, Hologram.
+-- No lobby offline, so we call the layer like MPAPI.ApplyBans does. Saving is off.
+-- Needs the Dev mod and BMP_SCENARIO=MultiplayerPvP:bingbong_mutator.
 local hologram, bought, shop_area
 local before = {}
 
@@ -47,7 +46,7 @@ return {
 				if v == "v_magic_trick" then offered = true end
 			end
 			S.check(not offered, "Magic Trick not offered in the first shop")
-			-- Run start again (as on a save load): no second Magic Trick.
+			-- Again, like a save load: no second Magic Trick.
 			local count = G.GAME.starting_voucher_count
 			MPAPI.Layers.bingbong:calculate({ apply_bans = true })
 			S.check(G.GAME.starting_voucher_count == count, "second run start: Magic Trick not given again")

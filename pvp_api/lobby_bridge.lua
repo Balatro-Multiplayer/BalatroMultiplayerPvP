@@ -253,7 +253,7 @@ local function mirror_metadata(lobby, pending_writes)
 	-- mirrored ruleset, so they follow a Lobby Options ruleset change and agree
 	-- without a metadata field of their own. The other modifiers are Trap
 	-- cards (the private lobby host's switch here, the Casual vote below) and
-	-- Bing Bong (private lobby switch only).
+	-- Bing Bong (private lobby only).
 	if PVP.LOBBY.config.ruleset then
 		MPAPI.apply_default_modifiers(PVP.LOBBY.config.ruleset)
 		if kind == PVP.LobbyAccess.PRIVATE and PVP.LOBBY.config.trap_cards then

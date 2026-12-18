@@ -1,6 +1,5 @@
--- Bing Bong Deck in a real run: shop buy and pack pick get copied, Hologram counts both,
--- other adds don't. Saving is disabled. Needs the Dev mod and
--- BMP_SCENARIO=MultiplayerPvP:bingbong_deck.
+-- Bing Bong Deck run: shop and pack cards get copied, other adds don't. Saving is off.
+-- Needs the Dev mod and BMP_SCENARIO=MultiplayerPvP:bingbong_deck.
 local hologram, bought, picked, shop_area
 local before = {}
 

@@ -5,7 +5,7 @@ SMODS.Atlas({
 	py = 95,
 })
 
--- Bing Bong Deck: the Bing Bong mutator (layers/bingbong.lua) for this run.
+-- Bing Bong Deck: turns on the Bing Bong mutator (layers/bingbong.lua).
 SMODS.Back({
 	key = "bingbong",
 	atlas = "b_bingbong",

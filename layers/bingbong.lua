@@ -1,6 +1,5 @@
--- Bing Bong: playing cards bought from the shop or picked from a pack get a copy.
--- Start with Magic Trick. A lobby mutator; the Bing Bong Deck turns it on too.
--- Shop buys and pack picks mark the card; marked cards are copied on playing_card_added.
+-- Bing Bong mutator: shop and pack playing cards get a copy. Starts with Magic Trick.
+-- The Bing Bong Deck uses it too.
 
 PVP.BingBong = {}
 
@@ -20,14 +19,14 @@ function PVP.BingBong.enable()
 	G.GAME.modifiers.mp_bingbong = true
 end
 
--- Redeem Magic Trick unless the run has it (the deck gives it; saves keep it).
+-- Redeem Magic Trick once (the deck or a reload may already have it).
 function PVP.BingBong.give_magic_trick()
 	if G.GAME.used_vouchers[MAGIC_TRICK] then
 		return
 	end
 	G.GAME.used_vouchers[MAGIC_TRICK] = true
 	G.GAME.starting_voucher_count = (G.GAME.starting_voucher_count or 0) + 1
-	-- The first shop voucher is already rolled; don't offer what we own.
+	-- Don't offer it in the first shop.
 	local offers = G.GAME.current_round and G.GAME.current_round.voucher
 	if type(offers) == "table" then
 		for i = #offers, 1, -1 do
@@ -55,7 +54,7 @@ function PVP.BingBong.mark(card)
 	end
 end
 
--- Return and clear the marked cards (`cards` may hold `true` placeholders).
+-- Return and clear the marked cards.
 function PVP.BingBong.take_marked(cards)
 	local marked = {}
 	for _, card in ipairs(cards or {}) do
@@ -67,7 +66,7 @@ function PVP.BingBong.take_marked(cards)
 	return marked
 end
 
--- Add a copy to the deck, like DNA. Fires playing_card_added so Hologram counts it.
+-- Add a copy to the deck, like DNA. Hologram counts it.
 function PVP.BingBong.add_copy(card)
 	G.playing_card = (G.playing_card and G.playing_card + 1) or 1
 	local copy = copy_card(card, nil, nil, G.playing_card)
