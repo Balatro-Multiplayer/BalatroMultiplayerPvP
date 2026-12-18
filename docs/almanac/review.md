@@ -4,7 +4,7 @@ See [how to play](v1.md) and the [release checklist](release-checklist.md).
 
 ## What switches each draft on
 
-- **Stake draft → ruleset.** The [private lobby header](../../ui/lobby/options/actions.lua) selects `ruleset_mp_almanac`. [Run setup](../../pvp_api/actions/run_lifecycle.lua) requests a draft even with Deck Mode locked to Select. The host proposes five stakes; the server runs the bans and pick. On completion the client forces `b_mp_almanac` and clears sleeves and challenges.
+- **Stake draft → ruleset.** The [private lobby header](../../ui/lobby/options/actions.lua) selects `ruleset_mp_almanac`. Deck Mode displays **Fixed** but stays `select` internally. [Run setup](../../pvp_api/actions/run_lifecycle.lua) requests the stake draft independently. The host proposes five stakes; the server runs the bans and pick. On completion the client forces `b_mp_almanac` and clears sleeves and challenges.
 - **Deck drafts → actual deck.** [Applying the back](../../objects/decks/03_almanac.lua) creates `G.GAME.almanac_draft`. At each milestone the [shop/blind-select gate](../../overrides/almanac_draft.lua) rolls locally without a lobby code (including Practice). With a code, it waits for the server's offer and confirmation. There is no local fallback. Cocktail and random loadouts exclude this back.
 - **Boss rules → two-player server lobby.** [The client](../../lib/almanac/shared_rules.lua) requires a server referee and `shared_pvp_rules = 2`, then accepts the Almanac ruleset or a private `shared_pvp_rules = true` flag. The [metadata writer](../../pvp_api/flow.lua) takes the flag from the ruleset. There's no standalone toggle in Lobby Options.
 

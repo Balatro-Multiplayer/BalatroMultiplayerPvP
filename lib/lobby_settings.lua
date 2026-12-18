@@ -72,6 +72,7 @@ PVP.LOBBY_SETTINGS = {
 		cat = "decks",
 		values = { "select", "draft", "different" },
 		default = "select",
+		description_variant = function(config) return config.ruleset == PVP.RulesetKey.ALMANAC and "almanac" or nil end,
 		needs = { draft = "server_referee" },
 		writes = { "deck_mode", "different_decks", "random_loadout" },
 		get = function(config)
