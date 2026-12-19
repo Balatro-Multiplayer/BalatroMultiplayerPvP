@@ -37,6 +37,20 @@ function SMODS.injectItems()
 	return ret
 end
 
+-- Adds the Challenge Deck to the deck select, just before the Cocktail (last if none).
+function PVP.with_challenge_deck(pool)
+	local out, placed = {}, false
+	for _, back in ipairs(pool) do
+		if back.key == "b_mp_cocktail" then
+			out[#out + 1] = G.P_CENTERS.b_challenge
+			placed = true
+		end
+		if back.key ~= "b_challenge" then out[#out + 1] = back end
+	end
+	if not placed then out[#out + 1] = G.P_CENTERS.b_challenge end
+	return out
+end
+
 local function hook(orig, type)
 	return function(...)
 		local temp = G.P_CENTER_POOLS[type]
@@ -44,6 +58,9 @@ local function hook(orig, type)
 			G.P_CENTER_POOLS[type] = G.P_CENTER_POOLS[type .. "_non_mp"]
 		elseif type == "Back" and not PVP.lobby_back_allowed("b_mp_almanac") then
 			G.P_CENTER_POOLS.Back = G.P_CENTER_POOLS.Back_without_almanac
+		end
+		if type == "Back" then
+			G.P_CENTER_POOLS[type] = PVP.with_challenge_deck(G.P_CENTER_POOLS[type])
 		end
 		local results = orig(...)
 		G.P_CENTER_POOLS[type] = temp

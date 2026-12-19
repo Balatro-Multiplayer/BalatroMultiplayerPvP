@@ -8,6 +8,7 @@ PVP = {
 	is_layer_active = function() return false end,
 }
 G = {
+	FUNCS = {},
 	P_CENTERS = {
 		b_red = { set = "Back", order = 1, config = { discards = 1 } },
 		b_blue = { set = "Back", order = 2, config = { hands = 1 } },
