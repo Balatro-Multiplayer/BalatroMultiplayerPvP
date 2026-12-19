@@ -417,20 +417,30 @@ local function resolve_pending_death()
 	return true
 end
 
--- From the player's location (referee_on_location); false when it is unknown.
-local function playing_blind(pl, blind_key)
-	return pl.location_playing and PVP.PendingDeath.blind_key(pl.location_ante, pl.location_slot) == blind_key
+local SLOT_ORDER = { Small = 0, Big = 1, Boss = 2 }
+local SLOT_OF_BLIND = { bl_small = "Small", bl_big = "Big" }
+
+-- Where blind_key ("ante:slot") sits in the run, to compare blinds.
+local function blind_index(blind_key)
+	local ante, slot = tostring(blind_key):match("^(%d+):(%a+)$")
+	return ante and SLOT_ORDER[slot] and tonumber(ante) * 3 + SLOT_ORDER[slot]
 end
 
-local SLOT_ORDER = { Small = 0, Big = 1, Boss = 2 }
+-- The blind the player is in or has next, from their location text ("loc_shop-bl_big").
+local function location_index(pl)
+	local blind = pl.location and pl.location:match("%-(.+)$")
+	-- Clients report ante 0 at the start and never 1, so 0 is the first ante.
+	return blind and math.max(pl.ante, 1) * 3 + SLOT_ORDER[SLOT_OF_BLIND[blind] or "Boss"]
+end
+
+local function playing_blind(pl, blind_key)
+	return pl.location and pl.location:find("^loc_playing") and location_index(pl) == blind_index(blind_key)
+end
 
 -- Blinds the player still has to finish up to and including blind_key; nil when unknown.
 local function blinds_left(pl, blind_key)
-	local ante, slot = tostring(blind_key):match("^(%d+):(%a+)$")
-	if not (ante and SLOT_ORDER[slot] and pl.location_ante and SLOT_ORDER[pl.location_slot]) then
-		return nil
-	end
-	return (tonumber(ante) * 3 + SLOT_ORDER[slot]) - (pl.location_ante * 3 + SLOT_ORDER[pl.location_slot]) + 1
+	local target, at = blind_index(blind_key), location_index(pl)
+	return target and at and target - at + 1
 end
 
 -- Each failed blind costs one life, so more lives than blinds left can't run out.
@@ -2102,9 +2112,7 @@ function PVP.referee_on_location(from, params)
 		return
 	end
 	local pl = ref_player(from)
-	pl.location_playing = type(params.location) == "string" and params.location:find("^loc_playing") ~= nil
-	pl.location_ante = tonumber(params.ante)
-	pl.location_slot = params.slot
+	pl.location = type(params.location) == "string" and params.location or nil
 	local pending = PVP.REF.pending_death
 	if not (pending and pending.opponent_id == from) then
 		return

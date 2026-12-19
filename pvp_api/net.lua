@@ -101,7 +101,7 @@ local ROUTES = {
 		broadcast("pvp_fail_pvp_timer", {})
 	end,
 	setLocation = function(msg)
-		broadcast("pvp_location", { location = msg.location, ante = msg.ante, slot = msg.slot })
+		broadcast("pvp_location", { location = msg.location })
 	end,
 	playHand = function(msg)
 		local report = { score = msg.score, handsLeft = msg.handsLeft, skips = my_skips(), lives = my_lives() }

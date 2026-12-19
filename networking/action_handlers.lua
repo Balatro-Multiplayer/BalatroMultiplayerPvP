@@ -947,21 +947,15 @@ function PVP.ACTIONS.set_location(location, blind)
 		location_blind = PVP.UTILS.get_blind_to_display(blind) or ""
 	end
 	location = location_type .. "-" .. location_blind
-	local ante = G.GAME and G.GAME.round_resets.ante
-	local slot = G.GAME and PVP.UTILS.next_blind_slot()
 
-	if PVP.GAME.location == location and PVP.GAME.location_ante == ante and PVP.GAME.location_slot == slot then return end
+	if PVP.GAME.location == location then return end
 	PVP.GAME.location = location
 	PVP.GAME.location_type = location_type
 	PVP.GAME.location_blind = location_blind
 	PVP.GAME.location_full = location
-	PVP.GAME.location_ante = ante
-	PVP.GAME.location_slot = slot
 	Client.send({
 		action = "setLocation",
 		location = location,
-		ante = ante,
-		slot = slot,
 	})
 end
 

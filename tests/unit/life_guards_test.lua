@@ -341,13 +341,12 @@ local function last_sent(key, player_id)
 	return nil
 end
 
--- Where the host ("b") is: playing ante 3's `slot`, or (playing false) in the shop or
+-- Where the host ("b") is in ante 3: playing `slot`, or (playing false) in the shop or
 -- on blind select before it.
 local function host_at(slot, playing)
+	PVP.REF.players.b.ante = 3
 	PVP.referee_on_location("b", {
-		location = playing and "loc_playing-bl_big" or "loc_shop-bl_big",
-		ante = 3,
-		slot = slot,
+		location = (playing and "loc_playing-" or "loc_shop-") .. (slot == "Small" and "bl_small" or "bl_big"),
 	})
 end
 
@@ -462,7 +461,7 @@ test("a reconnect's lives resend still keeps the death from the survivor", funct
 	equal(last_sent("pvp_player_lives", "a").hidden_from, "b")
 end)
 
-test("an older client without its location isn't told until it gets past", function()
+test("a survivor whose location is unknown isn't told until they get past", function()
 	guest_dies(3, nil)
 	-- No location: lives can't be weighed against blinds left, so it waits.
 	kept_from_host()

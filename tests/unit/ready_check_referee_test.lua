@@ -408,7 +408,6 @@ test("a Ready lost before host delivery retries through the real button/router",
 	PVP.RLOG = { record = function() end }
 	PVP.OPPONENT_SIGNALS = { starting_hands = function(resets) return resets.hands end }
 	PVP.UTILS.get_blind_to_display = function() return "" end
-	PVP.UTILS.next_blind_slot = function() return "Boss" end
 	MPAPI.OPCODE = { READY_BLIND = 1 }
 	dofile("networking/action_handlers.lua")
 	dofile("pvp_api/net.lua")
