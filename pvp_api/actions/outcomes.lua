@@ -119,8 +119,9 @@ A_host("pvp_death_pending", function(_at, _from, params)
 		-- Kept from this survivor until they enter or get past that blind.
 		return
 	end
-	if params.player_id == self_id() and PVP.GAME.pending_death_screen then
-		-- Sent again when the survivor is told: this player is already waiting.
+	local known = PVP.GAME.pending_death
+	if params.opponent_id and known and known.player_id == params.player_id and known.blind_key == params.blind_key then
+		-- Sent again when the survivor is told: this player already knows.
 		return
 	end
 	if params.team_id then

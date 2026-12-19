@@ -24,7 +24,7 @@ local function setup(sid)
 		LOBBY = { config = {} },
 		UI = {
 			show_pending_death_notice = function()
-				shown.notice = true
+				shown.notice = (shown.notice or 0) + 1
 			end,
 			show_pending_death_screen = function()
 				shown.screen = (shown.screen or 0) + 1
@@ -90,7 +90,9 @@ check("kept: no pending death known", PVP.GAME.pending_death, nil)
 handlers.pvp_player_lives(nil, "host", { player_id = "a", lives = 0, lost = 1 })
 handlers.pvp_death_pending(nil, "host", pending)
 check("told: the opponent shows 0 lives", PVP.GAME.enemy.lives, 0)
-check("told: the pop-up shows", shown.notice, true)
+-- The host's first announcement can land after that one.
+handlers.pvp_death_pending(nil, "host", pending)
+check("told: the pop-up shows once", shown.notice, 1)
 
 -- The dead player ("a") sees their screen once, even when it is sent again.
 setup("a")
