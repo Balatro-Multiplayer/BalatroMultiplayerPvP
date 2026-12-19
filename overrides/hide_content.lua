@@ -37,7 +37,7 @@ end
 function PVP.with_challenge_deck(pool)
 	local out, placed = {}, false
 	for _, back in ipairs(pool) do
-		if back.key == "b_mp_cocktail" and not placed then
+		if back.key == "b_mp_cocktail" then
 			out[#out + 1] = G.P_CENTERS.b_challenge
 			placed = true
 		end

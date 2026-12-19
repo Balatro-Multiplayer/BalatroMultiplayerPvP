@@ -67,9 +67,7 @@ G.FUNCS.mp_pvp_challenge_pick_back = function()
 end
 
 G.FUNCS.mp_pvp_pick_challenge = function(e)
-	local challenge = picking() and PVP.pickable_challenges()[e.config.id]
-	if not challenge then return end
-	PVP.set_cocktail_challenge(challenge.id)
+	PVP.set_cocktail_challenge(PVP.pickable_challenges()[e.config.id].id)
 	PVP.open_deck_select("Challenge Deck")
 end
 
