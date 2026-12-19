@@ -32,6 +32,22 @@ BMP_STAKE_VARIANT=neither bash scripts/run_pair.sh pair_almanac_stakes
   takes a list, and every role's STATE is diffed against the first's.
   `party_roster_reveal` runs four, through the votes and Draft to the first blind (~40s).
 
+## a player drops out
+
+`pair_disconnect` takes one player out of a live match and checks it comes out as if
+they had stayed. it fails on any of the disconnect bugs it was written from.
+
+```sh
+bash scripts/run_pair.sh pair_disconnect                             # offline in the PvP blind
+BMP_AWAY=crash BMP_AT=shop bash scripts/run_pair.sh pair_disconnect
+BMP_AWAY=quit BMP_AT=timer bash scripts/run_pair.sh pair_disconnect
+```
+
+the options are at the top of the scenario. it only uses real actions (no
+`P.jump_to_pvp`): a rejoin replays the server's log of the run, and a fixture isn't in it.
+offline is the client closing its socket and dialling a dead port, so a message lost
+in a half-open connection isn't covered.
+
 ## what's real and what's a fixture
 
 real: login, lobby, ready/start, the server's stake Draft, Almanac deck drafts,
