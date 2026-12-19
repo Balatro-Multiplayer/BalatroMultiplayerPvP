@@ -355,6 +355,7 @@ function Game:update(dt)
 	if draft and (draft.pending or draft.busy or G.GAME.round_resets.ante > draft.last_ante) then return end
 	if not PVP.LOBBY.code then return end
 	if not PVP.LOBBY.config.timer then return end
+	if PVP.GAME.timer == 0 then PVP.AnteTimer.settle_offline_run_out() end
 	if PVP.GAME.timer_consumed then return end
 	if not PVP.GAME.timer or PVP.GAME.timer <= 0 then return end
 	if PVP.is_layer_active("speedlatro_timer") then return end
