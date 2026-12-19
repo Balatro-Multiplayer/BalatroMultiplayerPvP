@@ -300,7 +300,7 @@ end
 
 function PVP.lobby_setting_accepts(setting, value)
 	if setting.type == "text" then
-		return type(value) == "string" and #value > 0 and #value <= 8 and value ~= "random"
+		return type(value) == "string" and #value > 0 and #value <= 16 and value ~= "random"
 	end
 	for _, candidate in ipairs(setting.values) do
 		if candidate == value then return true end

@@ -150,7 +150,7 @@ G.FUNCS.mp_pvp_seed_overlay = function()
 			back_func = "mp_pvp_lobby_options",
 			contents = { { n = G.UIT.R, config = { align = "cm", padding = 0.1 }, nodes = {
 				create_text_input({
-					max_length = 8,
+					max_length = 16,
 					all_caps = true,
 					ref_table = PVP.LOBBY,
 					ref_value = "temp_seed",
