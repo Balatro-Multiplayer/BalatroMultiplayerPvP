@@ -454,7 +454,7 @@ function PVP.UI.ease_lives(mod, instant)
 	}))
 end
 
-function PVP.UI.show_asteroid_hand_level_up()
+function PVP.UI.show_asteroid_hand_level_up(count)
 	local hand_priority = {
 		["Flush Five"] = 1,
 		["Flush House"] = 2,
@@ -469,24 +469,68 @@ function PVP.UI.show_asteroid_hand_level_up()
 		["Pair"] = 12,
 		["High Card"] = 13,
 	}
-	local hand_type = "High Card"
-	local max_level = 0
+	local hits, before = {}, {}
 
-	for k, v in pairs(G.GAME.hands) do
-		if SMODS.is_poker_hand_visible(k) then
-			if hand_priority[k] == nil then
-				hand_priority[k] = 0 -- Safeguard for modded hands
-			end
-			if
-				to_big(v.level) > to_big(max_level)
-				or (to_big(v.level) == to_big(max_level) and hand_priority[k] < hand_priority[hand_type])
-			then
-				hand_type = k
-				max_level = v.level
+	for _ = 1, count do
+		local hand_type = "High Card"
+		local max_level = 0
+
+		for k, v in pairs(G.GAME.hands) do
+			if SMODS.is_poker_hand_visible(k) then
+				if hand_priority[k] == nil then
+					hand_priority[k] = 0 -- Safeguard for modded hands
+				end
+				if
+					to_big(v.level) > to_big(max_level)
+					or (to_big(v.level) == to_big(max_level) and hand_priority[k] < hand_priority[hand_type])
+				then
+					hand_type = k
+					max_level = v.level
+				end
 			end
 		end
+		if not before[hand_type] then
+			local hand = G.GAME.hands[hand_type]
+			before[hand_type] = { level = hand.level, chips = hand.chips, mult = hand.mult }
+			hits[#hits + 1] = hand_type
+		end
+		SMODS.upgrade_poker_hands({ hands = hand_type, level_up = -1, instant = true })
 	end
-	SMODS.upgrade_poker_hands({ hands = hand_type, level_up = -1 })
+
+	-- Events created while a menu pauses the game ignore game speed, so wait for it to close.
+	G.E_MANAGER:add_event(Event({
+		blocking = false,
+		func = function()
+			if G.SETTINGS.paused then return false end
+			for _, hand_type in ipairs(hits) do
+				local hand = G.GAME.hands[hand_type]
+				update_hand_text({ sound = "button", volume = 0.7, pitch = 0.8, delay = 0.3 }, {
+					handname = localize(hand_type, "poker_hands"),
+					level = before[hand_type].level,
+					chips = before[hand_type].chips,
+					mult = before[hand_type].mult,
+				})
+				G.E_MANAGER:add_event(Event({
+					trigger = "after",
+					delay = 0.2,
+					func = function()
+						play_sound("tarot1")
+						return true
+					end,
+				}))
+				update_hand_text(
+					{ delay = 0 },
+					{ level = hand.level, chips = hand.chips, mult = hand.mult, StatusText = true }
+				)
+				delay(0.9)
+			end
+			update_hand_text(
+				{ sound = "button", volume = 0.7, pitch = 1.1, delay = 0 },
+				{ mult = 0, chips = 0, handname = "", level = "" }
+			)
+			return true
+		end,
+	}))
 end
 
 --[[
