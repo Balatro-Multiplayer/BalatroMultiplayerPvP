@@ -453,15 +453,11 @@ end
 -- reached that blind, and could skip it on the news.
 local function survivor_kept_unaware(dead, blind_key)
 	local survivor_id = opponent_of(dead.id)
-	if not (is_two_player_match() and blind_key and survivor_id) or PVP.REF.pending_death then
-		return nil
-	end
+	if not (is_two_player_match() and blind_key and survivor_id) or PVP.REF.pending_death then return nil end
 	local results = PVP.REF.blind_results[survivor_id]
 	local survivor = ref_player(survivor_id)
 	local played = results and results[blind_key] ~= nil
-	if played or playing_blind(survivor, blind_key) or cannot_lose(survivor, blind_key) then
-		return nil
-	end
+	if played or playing_blind(survivor, blind_key) or cannot_lose(survivor, blind_key) then return nil end
 	return survivor_id
 end
 
@@ -524,9 +520,7 @@ local function begin_pending_death(dead)
 		return false
 	end
 	local survivor = ref_player(opponent_id)
-	if cannot_lose(survivor, blind_key) then
-		return false
-	end
+	if cannot_lose(survivor, blind_key) then return false end
 	PVP.REF.pending_death = {
 		player_id = dead.id,
 		opponent_id = opponent_id,
@@ -2129,15 +2123,11 @@ end
 -- A survivor who can no longer lose wins here; one kept unaware is told on entering
 -- the blind their opponent died on.
 function PVP.referee_on_location(from, params)
-	if not is_host() or not PVP.REF.players[from] then
-		return
-	end
+	if not is_host() or not PVP.REF.players[from] then return end
 	local pl = ref_player(from)
 	pl.location = type(params.location) == "string" and params.location or nil
 	local pending = PVP.REF.pending_death
-	if not (pending and pending.opponent_id == from) then
-		return
-	end
+	if not (pending and pending.opponent_id == from) then return end
 	if cannot_lose(pl, pending.blind_key) then
 		PVP.REF.pending_death = nil
 		declare_outcome({ winner_id = from })
