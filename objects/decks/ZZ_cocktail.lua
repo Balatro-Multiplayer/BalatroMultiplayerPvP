@@ -12,6 +12,7 @@ SMODS.Back({
 	deck_blacklist = {
 		b_challenge = true,
 		b_mp_cocktail = true,
+		b_mp_almanac = true,
 		b_cry_antimatter = true,
 		b_akyrs_hardcore_challenges = true,
 	},
@@ -173,7 +174,7 @@ function PVP.receive_cocktail_recipe(recipe)
 			-- One challenge may stand in for a deck.
 			if not center and not seen.challenge and G.CHALLENGES[get_challenge_int_from_id(key)] then
 				seen.challenge = true
-			elseif not center or center.set ~= "Back" or key == "b_mp_cocktail" or seen[key] then
+			elseif not center or center.set ~= "Back" or G.P_CENTERS.b_mp_cocktail.deck_blacklist[key] or seen[key] then
 				err = "Unsupported Cocktail deck: " .. tostring(key)
 				break
 			end
