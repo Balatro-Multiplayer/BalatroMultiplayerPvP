@@ -2,8 +2,6 @@
 
 function PVP.UI.cam_timer_opponent()
 	if not PVP.LOBBY.config.timer then return false end
-	-- An offline player would not see the timer start.
-	if PVP.current_disconnect() then return false end
     if PVP.GAME.pvp_countdown_in_progress then return false end
     if PVP.GAME.timer <= 0 then return false end
     if PVP.GAME.nemesis_timer_started then return false end
@@ -32,29 +30,11 @@ function G.FUNCS.mp_timer_button(e)
 	end
 end
 
-local function timer_running()
-	return PVP.GAME.timer_started or PVP.GAME.nemesis_timer_started
-end
-
--- The box shows whichever clock runs out first: the Ante timer, or the time an offline player
--- has left to reconnect. Returns the latter's seconds when it is the one to show.
-local function offline_seconds_shown()
-	local _, seconds_left = PVP.current_disconnect()
-	if not seconds_left then return nil end
-	if timer_running() and PVP.GAME.timer > 0 and PVP.GAME.timer < seconds_left then return nil end
-	return seconds_left
-end
-
-local function ante_timer_text()
-	if not PVP.GAME.timer then return 0 end
-	return PVP.UTILS.timer_display_text(PVP.GAME.timer, timer_running())
-end
-
-local timer_box_text = setmetatable({}, {
-	__index = function(_, key)
-		local seconds = offline_seconds_shown()
-		if key == "label" then return localize(seconds and "k_timer_offline" or "k_timer") end
-		return seconds and tostring(seconds) or ante_timer_text()
+-- While a player is offline the label counts the seconds they have left to reconnect.
+local timer_label = setmetatable({}, {
+	__index = function()
+		local seconds_left = PVP.disconnect_seconds_left()
+		return seconds_left and localize("k_timer_offline") .. " " .. seconds_left or localize("k_timer")
 	end,
 })
 
@@ -79,8 +59,8 @@ function PVP.UI.timer_hud()
 						{
 							n = G.UIT.T,
 							config = {
-								ref_table = timer_box_text,
-								ref_value = "label",
+								ref_table = timer_label,
+								ref_value = "text",
 								minh = 0.33,
 								scale = 0.34,
 								colour = G.C.UI.TEXT_LIGHT,
@@ -107,7 +87,15 @@ function PVP.UI.timer_hud()
 								object = DynaText({
 									string = PVP.is_layer_active("speedlatro_timer") and ">>" or {
 										{
-											ref_table = timer_box_text,
+											ref_table = setmetatable({}, {
+												__index = function()
+													if not PVP.GAME.timer then return 0 end
+													return PVP.UTILS.timer_display_text(
+														PVP.GAME.timer,
+														PVP.GAME.timer_started or PVP.GAME.nemesis_timer_started
+													)
+												end,
+											}),
 											ref_value = "timer",
 										},
 									}, -- sorry
@@ -293,37 +281,14 @@ local timer_tooltip_keys = {
 	[PVP.UI.TimerTip.IDLE] = { "k_timer_tip_idle_1", "k_timer_tip_idle_2" },
 }
 
-local tooltip_seconds = setmetatable({}, {
-	__index = function(_, key)
-		local _, seconds_left = PVP.current_disconnect()
-		return localize(key):format(key == "k_timer_tip_running_at" and ante_timer_text() or seconds_left or 0)
-	end,
-})
-
--- Who is offline, what happens if they stay away, and the running timer the box may be hiding.
-local function offline_tooltip(player_id)
-	local is_me = player_id == MPAPI.get_current_lobby().player_id
-	local text = {
-		is_me and localize("k_timer_tip_you_offline") or localize("k_timer_tip_offline"):format(PVP.player_name(player_id)),
-		{ ref_table = tooltip_seconds, ref_value = is_me and "k_timer_tip_you_forfeit" or "k_timer_tip_forfeit" },
-	}
-	if timer_running() then text[3] = { ref_table = tooltip_seconds, ref_value = "k_timer_tip_running_at" } end
-	return text
-end
-
 -- Swap the tooltip only when the state changes; if it's open, rebuild it in place.
 local function update_timer_tooltip(e)
-	local offline_id = PVP.current_disconnect()
-	local state = offline_id and offline_id .. tostring(timer_running()) or PVP.UI.timer_tooltip_state()
+	local state = PVP.UI.timer_tooltip_state()
 	if e.config.mp_timer_tooltip_state == state then return end
 	e.config.mp_timer_tooltip_state = state
 	local text = {}
-	if offline_id then
-		text = offline_tooltip(offline_id)
-	else
-		for i, key in ipairs(timer_tooltip_keys[state]) do
-			text[i] = localize(key)
-		end
+	for i, key in ipairs(timer_tooltip_keys[state]) do
+		text[i] = localize(key)
 	end
 	e.config.on_demand_tooltip = { text = text }
 	if e.states and e.states.hover and e.states.hover.is then
@@ -335,9 +300,8 @@ end
 function G.FUNCS.set_timer_box(e)
 	if PVP.LOBBY.config.timer then
 		update_timer_tooltip(e)
-		local offline = offline_seconds_shown()
-		e.parent.children[1].children[1].config.colour = offline and G.C.RED or G.C.UI.TEXT_LIGHT
-		if not offline and timer_running() then
+		e.parent.children[1].children[1].config.colour = PVP.disconnect_seconds_left() and G.C.RED or G.C.UI.TEXT_LIGHT
+		if PVP.GAME.timer_started or PVP.GAME.nemesis_timer_started then
 			e.config.colour = G.C.DYN_UI.BOSS_DARK
 			-- Pulse because why not
 			e.children[1].config.object.colours = {
@@ -353,7 +317,6 @@ function G.FUNCS.set_timer_box(e)
 		e.config.colour = G.C.DYN_UI.BOSS_DARK
 		e.children[1].config.object.colours =
 			{
-                offline and G.C.RED or
                 (not PVP.is_pvp_boss() and not PVP.GAME.pvp_countdown_in_progress and PVP.is_layer_active("pressure_timer"))
                 and G.C.IMPORTANT or G.C.UI.TEXT_DARK
             }

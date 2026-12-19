@@ -189,14 +189,13 @@ PVP.DISCONNECT_GRACE = 5
 
 local DEFAULT_SEAT_SECONDS = 120
 
--- The offline player who matters here (this player, else their opponent) and the seconds left
--- before the server gives up their seat. nil when neither is away.
-function PVP.current_disconnect()
+-- Seconds before the server gives up the seat of the offline player who matters here (this
+-- player, else their opponent). nil when neither is away.
+function PVP.disconnect_seconds_left()
 	local lobby = MPAPI.get_current_lobby()
 	local deadlines = lobby and PVP._disconnect_deadlines or {}
-	local id = lobby and (deadlines[lobby.player_id] and lobby.player_id or PVP.current_target_id())
-	if not (id and deadlines[id]) then return nil end
-	return id, math.max(0, math.ceil(deadlines[id] - love.timer.getTime()))
+	local deadline = lobby and (deadlines[lobby.player_id] or deadlines[PVP.current_target_id()])
+	return deadline and math.max(0, math.ceil(deadline - love.timer.getTime()))
 end
 
 local function departed_player_name(lobby, player_id)
@@ -209,10 +208,6 @@ local function departed_player_name(lobby, player_id)
 		end
 	end
 	return "Opponent"
-end
-
-function PVP.player_name(player_id)
-	return departed_player_name(MPAPI.get_current_lobby(), player_id)
 end
 
 -- Copy the host-authored shared metadata into PVP.LOBBY.config / PVP.LOBBY.deck so

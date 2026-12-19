@@ -105,15 +105,11 @@ lobby.handlers.PLAYER_DISCONNECTED("opp")
 now = 30
 run_events()
 check("in a run the timer box replaces the overlay", #overlays, 2)
-local id, seconds_left = PVP.current_disconnect()
-check("the opponent's disconnect timer shows", id, "opp")
-check("it counts down the seat's grace", seconds_left, 60)
+check("the opponent's disconnect counts down the seat's grace", PVP.disconnect_seconds_left(), 60)
 lobby.handlers.CONNECTION_DROPPED()
-id, seconds_left = PVP.current_disconnect()
-check("this player's own disconnect comes first", id, "me")
-check("own countdown starts at its drop", seconds_left, 90)
+check("this player's own disconnect comes first", PVP.disconnect_seconds_left(), 90)
 lobby.handlers.CONNECTION_RESTORED()
 lobby.handlers.PLAYER_RECONNECTED("opp")
-check("everyone back: no disconnect timer", PVP.current_disconnect(), nil)
+check("everyone back: no disconnect timer", PVP.disconnect_seconds_left(), nil)
 
 if failures > 0 then os.exit(1) end
