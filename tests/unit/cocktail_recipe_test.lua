@@ -77,7 +77,7 @@ copy_table = function(t)
 	for k, v in pairs(t) do c[k] = copy_table(v) end
 	return c
 end
-pseudorandom_element = function() return nil, "S_2" end
+pseudorandom_element = function(t) return t[2], "S_2" end
 get_challenge_int_from_id = function(id) -- vanilla's
 	for k, v in pairs(G.CHALLENGES) do
 		if v.id == id then return k end
@@ -85,6 +85,7 @@ get_challenge_int_from_id = function(id) -- vanilla's
 	return 0
 end
 pseudoseed = noop
+get_current_pool = function() return { "UNAVAILABLE", "c_rerolled" }, "Tarot" end
 
 dofile("lib/matchmaking_policy.lua")
 PVP.compute_verified_lobby = function() return false end -- lib/verified_lobby.lua has its own test
@@ -294,8 +295,9 @@ local run = PVP.cocktail_run_challenge()
 check(run.id == "c_test" and run.deck.type == "Cocktail Deck", "the run plays the challenge on the Cocktail deck")
 local back = { effect = { config = { randomize_rank_suit = true, remove_faces = true, consumables = { "c_banned", "c_ok" } } } }
 G.GAME = { banned_keys = { c_banned = true } }
+G.P_CENTERS.c_banned = { set = "Tarot" }
 PVP.fit_cocktail_decks_to_challenge(run, back)
-check(table.concat(back.effect.config.consumables, ",") == "c_ok", "a deck never gives what the challenge bans")
+check(table.concat(back.effect.config.consumables, ",") == "c_rerolled,c_ok", "a gift the challenge bans is rerolled")
 check(#run.deck.cards == 1 and run.deck.cards[1].r == "2", "Abandoned drops the challenge's face cards")
 check(G.CHALLENGES[1].deck.cards[1].r == "K", "the challenge itself is left as it was")
 run = PVP.cocktail_run_challenge()
@@ -303,6 +305,7 @@ PVP.fit_cocktail_decks_to_challenge(run, { effect = { config = { randomize_rank_
 check(run.deck.cards[1].s == "S", "Erratic rerolls the challenge's cards")
 check(run.deck.cards[1].g == "Red", "Erratic keeps a card's seal")
 G.GAME = nil
+G.P_CENTERS.c_banned = nil
 
 local saved_config = { PVP.config.cocktail, PVP.config.cocktail_challenge }
 G.P_CENTERS.b_challenge = { set = "Back", order = 16 }

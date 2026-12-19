@@ -232,8 +232,16 @@ function PVP.fit_cocktail_decks_to_challenge(run_challenge, back)
 	local config = back.effect.config
 	if config.consumables then
 		local kept = {}
-		for _, key in ipairs(config.consumables) do
-			if not G.GAME.banned_keys[key] then kept[#kept + 1] = key end
+		for i, key in ipairs(config.consumables) do
+			if G.GAME.banned_keys[key] then
+				local pool, pool_key = get_current_pool(G.P_CENTERS[key].set)
+				local it = 0
+				repeat
+					it = it + 1
+					key = pseudorandom_element(pool, pseudoseed(pool_key .. "_resample" .. it))
+				until key ~= "UNAVAILABLE"
+			end
+			kept[i] = key
 		end
 		config.consumables = kept
 	end
