@@ -465,6 +465,20 @@ test("the host's own lives display keeps the death hidden too", function()
 	equal(PVP.lives_of("a", shown), 0)
 end)
 
+test("the first ante, which clients report as 0, counts as ante 1", function()
+	setup("pair", 2, 1)
+	MPAPI.has_server_referee = function()
+		return false
+	end
+	PVP.LOBBY.config.death_on_round_loss = true
+	PVP.REF.players.b.lives = 2
+	PVP.REF.players.b.ante = 0
+	PVP.referee_on_location("b", { location = "loc_shop-bl_big" })
+	PVP.referee_on_blind_result("a", { ante = 1, blind = "Big", beaten = false })
+	PVP.referee_on_fail_round("a")
+	host_wins()
+end)
+
 test("a survivor whose location is unknown isn't told until they get past", function()
 	guest_dies(3, nil)
 	-- No location: lives can't be weighed against blinds left, so it waits.
