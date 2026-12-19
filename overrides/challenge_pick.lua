@@ -54,6 +54,16 @@ function PVP.open_deck_select(deck_name)
 	with_value(PVP, "setup_view_back", deck_name, open, { config = {} })
 end
 
+-- Steamodded 26.x's own run select opens on the last played deck, not on viewed_back.
+local deck_page = SMODS.RunSelect and SMODS.RunSelect.Pages.deck_choice
+if deck_page then
+	local set_default_ref = deck_page.set_default
+	deck_page.set_default = function(self, choice)
+		local back = PVP.setup_view_back and get_deck_from_name(PVP.setup_view_back)
+		return set_default_ref(self, back and back.key or choice)
+	end
+end
+
 G.FUNCS.mp_pvp_open_challenge_pick = function()
 	local def = with_value(pick, "building", true, G.UIDEF.challenge_list)
 	retarget(def, "setup_run", "mp_pvp_challenge_pick_back")
