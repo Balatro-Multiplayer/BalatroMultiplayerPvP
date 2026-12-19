@@ -76,7 +76,7 @@ end
 -- Single player: a Cocktail rolls its Challenge Deck the way a private lobby's host does.
 local start_run_ref = G.FUNCS.start_run
 G.FUNCS.start_run = function(e, args)
-	local cocktail = G.GAME.viewed_back and G.GAME.viewed_back.name == "Cocktail Deck"
+	local cocktail = G.GAME.viewed_back and G.GAME.viewed_back.effect.center.key == "b_mp_cocktail"
 	if cocktail and not PVP.LOBBY.code and args and not args.savetext and not args.challenge then
 		args.challenge = PVP.cocktail_run_challenge(PVP.roll_cocktail_recipe())
 	end
