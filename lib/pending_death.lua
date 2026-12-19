@@ -4,8 +4,8 @@
 -- match at once. The opponent must beat the same blind X. Beating it (or
 -- skipping it, which the client reports as beaten) wins the match for the
 -- opponent. Failing it wins for the opponent too if they still have lives
--- left, and is a draw if it cost their last one. Leaving before beating it
--- makes the dead player the winner. No game state, broadcasts or UI here: the
+-- left, and is a draw if it cost their last one. Running out of lives on an
+-- earlier blind, or leaving before beating it, makes the dead player the winner. No game state, broadcasts or UI here: the
 -- referee (pvp_api/referee.lua) feeds this module and acts on the answer.
 
 PVP.PendingDeath = {
@@ -42,7 +42,9 @@ function PD.decide(pending, opponent_id, results, opponent)
 		return PD.Outcome.WIN, opponent_id
 	end
 	if opponent.lives <= 0 then
-		return PD.Outcome.DRAW, nil
+		-- Out before reaching that blind: the dead player got further.
+		if result == PD.BlindResult.FAILED then return PD.Outcome.DRAW, nil end
+		return PD.Outcome.WIN, pending.player_id
 	end
 	if result == PD.BlindResult.FAILED then
 		-- Failing the blind costs a life; one who still has lives left wins.
