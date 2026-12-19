@@ -46,10 +46,6 @@ end
 
 A_host("pvp_player_lives", function(_at, _from, params)
 	local sid = self_id()
-	if params.hidden_from == sid then
-		-- A pending death kept from this survivor: the opponent still shows their last life.
-		params = { player_id = params.player_id, lives = 1 }
-	end
 	local lives = tonumber(params.lives)
 
 	-- Every client hears every player's lives (the host broadcasts to the whole
@@ -112,14 +108,6 @@ end)
 -- referee waits for the opponent to beat the same blind before it decides.
 A_host("pvp_death_pending", function(_at, _from, params)
 	if PVP.GAME.won or PVP.GAME.draw then
-		return
-	end
-	if params.hidden_from == self_id() then
-		return
-	end
-	local known = PVP.GAME.pending_death
-	if params.opponent_id and known and known.player_id == params.player_id and known.blind_key == params.blind_key then
-		-- Sent again when the survivor is told: this player already knows.
 		return
 	end
 	if params.team_id then

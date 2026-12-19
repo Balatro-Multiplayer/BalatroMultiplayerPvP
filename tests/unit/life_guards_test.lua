@@ -332,9 +332,10 @@ end)
 -- A pending death in a 1v1: the survivor isn't told until they enter the blind their
 -- opponent died on or get past it.
 
-local function last_sent(key, player_id)
+local function last_sent(key, player_id, to)
 	for i = #sent, 1, -1 do
-		if sent[i].key == key and (player_id == nil or sent[i].params.player_id == player_id) then
+		local about = player_id == nil or sent[i].params.player_id == player_id
+		if sent[i].key == key and about and (to == nil or sent[i].to == to) then
 			return sent[i].params
 		end
 	end
@@ -367,14 +368,18 @@ end
 
 local function kept_from_host()
 	assert(PVP.REF.pending_death, "the pending death starts")
-	equal(last_sent("pvp_player_lives", "a").hidden_from, "b")
-	equal(last_sent("pvp_death_pending").hidden_from, "b")
+	equal(last_sent("pvp_player_lives", "a", "a").lives, 0)
+	equal(last_sent("pvp_player_lives", "a", "b").lives, 1)
+	equal(last_sent("pvp_player_lives", "a", "*"), nil)
+	equal(last_sent("pvp_death_pending", "a", "a").blind_key, "3:Big")
+	equal(last_sent("pvp_death_pending", "a", "b"), nil)
+	equal(last_sent("pvp_death_pending", "a", "*"), nil)
 	equal(last_sent("pvp_win"), nil)
 end
 
 local function host_told()
-	equal(last_sent("pvp_player_lives", "a").hidden_from, nil)
-	equal(last_sent("pvp_death_pending").hidden_from, nil)
+	equal(last_sent("pvp_player_lives", "a", "*").lives, 0)
+	assert(last_sent("pvp_death_pending", "a", "*") or last_sent("pvp_death_pending", "a", "b"), "the survivor is told")
 end
 
 local function host_wins()
@@ -457,8 +462,10 @@ test("a reconnect's lives resend still keeps the death from the survivor", funct
 	guest_dies(1, function()
 		host_at("Big", false)
 	end)
+	sent = {}
 	PVP.referee_on_player_reconnected("b")
-	equal(last_sent("pvp_player_lives", "a").hidden_from, "b")
+	equal(last_sent("pvp_player_lives", "a", "b").lives, 1)
+	equal(last_sent("pvp_player_lives", "a", "*"), nil)
 end)
 
 test("the host's own lives display keeps the death hidden too", function()

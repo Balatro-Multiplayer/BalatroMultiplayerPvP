@@ -469,6 +469,22 @@ local function lives_hidden_from(id)
 	return pending and pending.hidden and pending.player_id == id and pending.opponent_id or nil
 end
 
+local function send_to(id, key, params)
+	MPAPI.get_current_lobby():action(MPAPI.ActionTypes[key]):send(id, params)
+end
+
+-- Tells everyone a player's lives. A death kept from hidden_from goes to the dead
+-- player alone, so the survivor's game never holds it and still shows the last life.
+local function send_lives(pl, hidden_from, lost)
+	local params = { player_id = pl.id, lives = pl.lives, lost = lost }
+	if not hidden_from then
+		broadcast("pvp_player_lives", params)
+		return
+	end
+	send_to(pl.id, "pvp_player_lives", params)
+	send_to(hidden_from, "pvp_player_lives", { player_id = pl.id, lives = 1 })
+end
+
 -- Asks the server to hold the run open for a pending death. is_current (optional)
 -- says whether the pending death is still the one asked about; a hold that answers
 -- after it settled is released at once. on_refused runs when the server cannot
@@ -527,12 +543,12 @@ local function begin_pending_death(dead)
 		PVP.REF.pending_death = nil
 	end, function(held)
 		pending.held = held and 1 or 0
-		broadcast("pvp_death_pending", {
-			player_id = pending.player_id,
-			opponent_id = pending.opponent_id,
-			blind_key = pending.blind_key,
-			hidden_from = pending.hidden and pending.opponent_id or nil,
-		})
+		local params = { player_id = pending.player_id, opponent_id = pending.opponent_id, blind_key = pending.blind_key }
+		if pending.hidden then
+			send_to(pending.player_id, "pvp_death_pending", params)
+		else
+			broadcast("pvp_death_pending", params)
+		end
 		PVP.referee_checkpoint()
 	end)
 	return true
@@ -893,7 +909,7 @@ function PVP.referee_on_player_reconnected(player_id)
 		broadcast("pvp_team_roster", { roster = roster })
 	end
 	for id, other in pairs(PVP.REF.players) do
-		broadcast("pvp_player_lives", { player_id = id, lives = other.lives, hidden_from = lives_hidden_from(id) })
+		send_lives(other, lives_hidden_from(id))
 	end
 	if PVP.LOBBY.config.team_based then
 		for team_id, lives in pairs(PVP.REF.team_lives or {}) do
@@ -1064,7 +1080,7 @@ local function lose_life(pl, unguarded, hidden_from)
 	if not unguarded then
 		pl.lives_blocker = true
 	end
-	broadcast("pvp_player_lives", { player_id = pl.id, lives = pl.lives, lost = 1, hidden_from = hidden_from })
+	send_lives(pl, hidden_from, 1)
 end
 
 -- The teammates of `team` (everyone of it still in the lobby), as ref players.
@@ -2122,9 +2138,8 @@ function PVP.referee_on_location(from, params)
 		declare_outcome({ winner_id = from })
 	elseif pending.hidden and playing_blind(pl, pending.blind_key) then
 		pending.hidden = false
-		local dead = ref_player(pending.player_id)
-		broadcast("pvp_player_lives", { player_id = dead.id, lives = dead.lives })
-		broadcast("pvp_death_pending", {
+		send_lives(ref_player(pending.player_id))
+		send_to(from, "pvp_death_pending", {
 			player_id = pending.player_id,
 			opponent_id = pending.opponent_id,
 			blind_key = pending.blind_key,
@@ -2641,7 +2656,7 @@ function PVP.referee_take_over()
 	PVP._ref_takeover = { source = source, at = love.timer and love.timer.getTime() or os.time() }
 	-- Everyone's Lives box reads the referee's record from here on.
 	for id, pl in pairs(PVP.REF.players) do
-		broadcast("pvp_player_lives", { player_id = id, lives = pl.lives, hidden_from = lives_hidden_from(id) })
+		send_lives(pl, lives_hidden_from(id))
 	end
 	if PVP.LOBBY.config.team_based then
 		for team_id, lives in pairs(PVP.REF.team_lives or {}) do
