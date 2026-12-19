@@ -1,5 +1,12 @@
 -- Bing Bong mutator: shop and pack playing cards get a copy. Starts with Magic Trick.
--- The Bing Bong Deck uses it too.
+
+-- Art for the mutator tile, once tiles take art.
+SMODS.Atlas({
+	key = "b_bingbong",
+	path = "b_bingbong.png",
+	px = 71,
+	py = 95,
+})
 
 PVP.BingBong = {}
 
@@ -19,7 +26,7 @@ function PVP.BingBong.enable()
 	G.GAME.modifiers.mp_bingbong = true
 end
 
--- Redeem Magic Trick once (the deck or a reload may already have it).
+-- Redeem Magic Trick once (a reload already has it).
 function PVP.BingBong.give_magic_trick()
 	if G.GAME.used_vouchers[MAGIC_TRICK] then
 		return

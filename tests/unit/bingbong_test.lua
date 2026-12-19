@@ -1,4 +1,4 @@
--- Bing Bong mutator and deck: shop and pack cards are copied once.
+-- Bing Bong mutator (layers/bingbong.lua): shop and pack cards are copied once.
 -- Run from the repo root: luajit tests/unit/bingbong_test.lua
 local failures = 0
 local function check(name, got, want)
@@ -10,12 +10,9 @@ local function check(name, got, want)
 	end
 end
 
-local back_def, layer_def
+local layer_def
 SMODS = {
 	Atlas = function() end,
-	Back = function(def)
-		back_def = def
-	end,
 	calculate_context = function() end,
 	get_next_vouchers = function(offers)
 		offers[#offers + 1] = "v_rerolled"
@@ -137,8 +134,8 @@ local function vanilla_use(e)
 	end
 end
 
--- mode: "mutator", "deck", "both" or nil (off).
-local function reset(mode, offers)
+-- on: run the layer at run start.
+local function reset(on, offers)
 	G = {
 		GAME = {
 			modifiers = {},
@@ -162,15 +159,7 @@ local function reset(mode, offers)
 	queue, hologram, messages, magic_tricks = {}, 0, 0, 0
 	SMODS.calculate_context = count_hologram
 	dofile("layers/bingbong.lua")
-	dofile("objects/decks/DD_bingbong.lua")
-	-- Same order as start_run: deck first, then the layer.
-	if mode == "deck" or mode == "both" then
-		for _, v in ipairs(back_def.config.vouchers) do
-			G.GAME.used_vouchers[v] = true
-		end
-		back_def.apply(back_def, {})
-	end
-	if mode == "mutator" or mode == "both" then
+	if on then
 		layer_def.calculate(layer_def, { apply_bans = true })
 	end
 	flush()
@@ -181,7 +170,7 @@ local function button(card)
 end
 
 -- Shop buy.
-reset("mutator")
+reset(true)
 check("mutator: Magic Trick redeemed", G.GAME.used_vouchers.v_magic_trick, true)
 check("mutator: Magic Trick applied once", magic_tricks, 1)
 local bought = new_card("Default", "K")
@@ -198,7 +187,7 @@ check("shop: one Duplicated message", messages, 1)
 check("shop: no mark left", bought.mp_bingbong_source == nil and G.deck.cards[2].mp_bingbong_source == nil, true)
 
 -- Standard pack pick.
-reset("mutator")
+reset(true)
 local picked = new_card("Enhanced", "A")
 G.pack_cards:emplace(picked)
 G.FUNCS.use_card(button(picked))
@@ -207,7 +196,7 @@ check("pack: two cards in the deck", #G.deck.cards, 2)
 check("pack: hologram counted both", hologram, 2)
 
 -- Jokers and consumables: ignored.
-reset("mutator")
+reset(true)
 local joker = new_card("Joker")
 G.shop_jokers:emplace(joker)
 G.FUNCS.buy_from_shop(button(joker))
@@ -219,7 +208,7 @@ check("non-playing cards: nothing added", #G.deck.cards, 0)
 check("non-playing cards: not marked", joker.mp_bingbong_source == nil and tarot.mp_bingbong_source == nil, true)
 
 -- Other sources: not copied.
-reset("mutator")
+reset(true)
 local other = new_card("Default", "2")
 G.deck:emplace(other)
 playing_card_joker_effects({ other, true })
@@ -228,7 +217,7 @@ check("other source: not copied", #G.deck.cards, 1)
 check("other source: no message", messages, 0)
 
 -- Mutator off: no copies, no Magic Trick.
-reset(nil)
+reset(false)
 local plain = new_card("Default", "Q")
 G.shop_jokers:emplace(plain)
 G.FUNCS.buy_from_shop(button(plain))
@@ -236,33 +225,14 @@ flush()
 check("off: not copied", #G.deck.cards, 1)
 check("off: no Magic Trick", G.GAME.used_vouchers.v_magic_trick, nil)
 
--- Deck alone: copies, Magic Trick from the deck's own voucher.
-reset("deck")
-check("deck: starts with Magic Trick", back_def.config.vouchers[1], "v_magic_trick")
-local deck_buy = new_card("Default", "J")
-G.shop_jokers:emplace(deck_buy)
-G.FUNCS.buy_from_shop(button(deck_buy))
-flush()
-check("deck: copied", #G.deck.cards, 2)
-check("deck: hologram counted both", hologram, 2)
-
--- Deck + mutator: one copy, Magic Trick not given twice.
-reset("both")
-check("both: layer adds no second Magic Trick", magic_tricks + G.GAME.starting_voucher_count, 0)
-local both_buy = new_card("Default", "10")
-G.shop_jokers:emplace(both_buy)
-G.FUNCS.buy_from_shop(button(both_buy))
-flush()
-check("both: one copy", #G.deck.cards, 2)
-
 -- Save reload: no second Magic Trick.
-reset("mutator")
+reset(true)
 layer_def.calculate(layer_def, { apply_bans = true })
 flush()
 check("reload: Magic Trick still once", magic_tricks, 1)
 
 -- Magic Trick in the first shop: swapped for another voucher.
-reset("mutator", { "v_magic_trick", spawn = { v_magic_trick = true } })
+reset(true, { "v_magic_trick", spawn = { v_magic_trick = true } })
 check("shop voucher: Magic Trick removed", G.GAME.current_round.voucher[1], "v_rerolled")
 check("shop voucher: one offer", #G.GAME.current_round.voucher, 1)
 

@@ -847,15 +847,6 @@ return {
 					"{C:attention}#3#{}",
 				},
 			},
-			b_mp_bingbong = {
-				name = "Bing Bong Deck",
-				text = {
-					"Playing cards added from",
-					"the {C:attention}shop{} or {C:attention}Standard Packs{}",
-					"are {C:attention}duplicated",
-					"Start run with {C:attention,T:v_magic_trick}Magic Trick",
-				},
-			},
 			b_mp_gradient = {
 				name = "Gradient Deck",
 				text = {
