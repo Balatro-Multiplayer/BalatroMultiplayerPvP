@@ -779,7 +779,7 @@ return {
 			k_ranked = "Ranked",
 			k_ranked_description = "Este es el reglamento oficial para jugar Ranked Balatro Multiplayer.\n\nEs igual al reglamento Estándar con algunas excepciones:\n- La integración con La Orden está habilitada\n- Debes usar la versión recomendada de Steamodded",
 			k_attrition = "Atrición",
-			k_smallworld = "Small World",
+			k_smallworld = "Smallworld",
 			k_smallworld_description = "Un reglamento muy experimental, donde por alguna razón\nse prohíbe al azar 3/4 de todo lo del juego",
 			k_speedlatro = "Speedlatro",
 			k_speedlatro_description = "Sube el ritmo con un temporizador incómodamente rápido de 147 segundos entre\ncada ciega JcJ. Buena suerte usando Vagabond",
