@@ -5,8 +5,9 @@
 -- skipping it, which the client reports as beaten) wins the match for the
 -- opponent. Failing it wins for the opponent too if they still have lives
 -- left, and is a draw if it cost their last one. Running out of lives on an
--- earlier blind, or leaving before beating it, makes the dead player the winner. No game state, broadcasts or UI here: the
--- referee (pvp_api/referee.lua) feeds this module and acts on the answer.
+-- earlier blind, or leaving before beating it, makes the dead player the
+-- winner. No game state, broadcasts or UI here: the referee
+-- (pvp_api/referee.lua) feeds this module and acts on the answer.
 
 PVP.PendingDeath = {
 	Outcome = { PENDING = "pending", WIN = "win", DRAW = "draw" },
