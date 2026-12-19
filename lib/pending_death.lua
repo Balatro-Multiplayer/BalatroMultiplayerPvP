@@ -42,9 +42,7 @@ function PD.decide(pending, opponent_id, results, opponent)
 		return PD.Outcome.WIN, opponent_id
 	end
 	if opponent.lives <= 0 then
-		-- Out before reaching that blind: the dead player got further.
-		if result == PD.BlindResult.FAILED then return PD.Outcome.DRAW, nil end
-		return PD.Outcome.WIN, pending.player_id
+		return PD.Outcome.DRAW, nil
 	end
 	if result == PD.BlindResult.FAILED then
 		-- Failing the blind costs a life; one who still has lives left wins.
