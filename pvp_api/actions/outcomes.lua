@@ -47,9 +47,9 @@ end
 A_host("pvp_player_lives", function(_at, _from, params)
 	local sid = self_id()
 	if params.hidden_from == sid then
-		-- The opponent's last life, kept from this survivor until they enter or get
-		-- past the blind it was lost on (the referee sends it again then).
-		return
+		-- The opponent's last life is kept from this survivor until they enter or get
+		-- past the blind it was lost on: they still see it.
+		params = { player_id = params.player_id, lives = 1 }
 	end
 	local lives = tonumber(params.lives)
 

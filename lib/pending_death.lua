@@ -33,8 +33,7 @@ function PD.record(results, player_id, blind_key, beaten)
 	return results
 end
 
--- pending = { player_id, blind_key, entered }: the dead player, the blind they died
--- on, and whether the survivor has entered that blind.
+-- pending = { player_id, blind_key }: the dead player and the blind they died on.
 -- opponent = { present, lives }: whether the opponent is still in the match and
 -- their lives left. Returns outcome, winner_id (winner_id only for a win).
 function PD.decide(pending, opponent_id, results, opponent)
@@ -45,7 +44,7 @@ function PD.decide(pending, opponent_id, results, opponent)
 	if opponent.lives <= 0 then
 		-- Out on that same blind: a draw. Out before reaching it: the dead player
 		-- got further, so they win.
-		if result == PD.BlindResult.FAILED or pending.entered then
+		if result == PD.BlindResult.FAILED then
 			return PD.Outcome.DRAW, nil
 		end
 		return PD.Outcome.WIN, pending.player_id

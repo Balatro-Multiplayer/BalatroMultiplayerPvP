@@ -948,14 +948,8 @@ function PVP.ACTIONS.set_location(location, blind)
 	end
 	location = location_type .. "-" .. location_blind
 	-- Which blind this is, for the referee's pending death (referee_on_location).
-	local ante = G.GAME and G.GAME.round_resets and G.GAME.round_resets.ante
-	local slot = G.GAME and G.GAME.blind_on_deck
-	-- Cash out after a Boss: the ante has gone up but the Boss is still on deck
-	-- until cash_out resets it, so the next blind is the new ante's Small.
-	local states = G.GAME and G.GAME.round_resets and G.GAME.round_resets.blind_states
-	if slot == "Boss" and states and states.Boss == "Defeated" then
-		slot = "Small"
-	end
+	local ante = G.GAME and G.GAME.round_resets.ante
+	local slot = G.GAME and PVP.UTILS.next_blind_slot()
 
 	if PVP.GAME.location == location and PVP.GAME.location_ante == ante and PVP.GAME.location_slot == slot then return end
 	PVP.GAME.location = location

@@ -68,8 +68,12 @@ end
 local pending = { player_id = "a", opponent_id = "b", blind_key = "3:Big" }
 local function with(t, extra)
 	local out = {}
-	for k, v in pairs(t) do out[k] = v end
-	for k, v in pairs(extra or {}) do out[k] = v end
+	for k, v in pairs(t) do
+		out[k] = v
+	end
+	for k, v in pairs(extra or {}) do
+		out[k] = v
+	end
 	return out
 end
 
@@ -94,6 +98,4 @@ handlers.pvp_death_pending(nil, "host", with(pending, { hidden_from = "b" }))
 handlers.pvp_death_pending(nil, "host", pending)
 check("dead player: out of lives screen shows once", shown.screen, 1)
 
-if failures > 0 then
-	os.exit(1)
-end
+if failures > 0 then os.exit(1) end

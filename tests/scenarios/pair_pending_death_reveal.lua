@@ -3,11 +3,8 @@
 -- Both players start on 1 life. The guest fails ante 1's Small Blind and is out; the
 -- host is still on blind select, before that blind. Then the host enters it.
 --
--- Today: the host is told at once on blind select (opponent's lives drop to 0, the
--- "out of lives" pop-up shows), so they could just skip. The "not told yet" check
--- FAILS there.
--- Proposal: the host is told nothing until entering (or skipping) the blind, so
--- every check passes.
+-- The host is told nothing on blind select, where they could skip on the news, and is
+-- told on entering the blind.
 --
 -- Run with scripts/run_pair.sh pair_pending_death_reveal (~1.5 min). Screenshots land
 -- in the run dir: guest.2_out_of_lives, host.1_before, host.3_after_death_on_select,
@@ -26,7 +23,11 @@ local function wait(seconds)
 end
 
 local function shot(name)
-	return P.steps({ run = function() P.screenshot(name) end }, wait(0.5))
+	return P.steps({
+		run = function()
+			P.screenshot(name)
+		end,
+	}, wait(0.5))
 end
 
 local function select_small_blind()
@@ -43,7 +44,13 @@ local played_at
 local function play_one_card_hands()
 	P.note_state()
 	local left = G.GAME.current_round.hands_left
-	if G.STATE == G.STATES.SELECTING_HAND and left > 0 and left ~= played_at and #G.hand.cards > 0 and not G.CONTROLLER.locked then
+	if
+		G.STATE == G.STATES.SELECTING_HAND
+		and left > 0
+		and left ~= played_at
+		and #G.hand.cards > 0
+		and not G.CONTROLLER.locked
+	then
 		played_at = left
 		G.hand:unhighlight_all()
 		G.hand:add_to_highlighted(G.hand.cards[1], true)
@@ -78,8 +85,12 @@ return P.steps(
 	P.only("host", P.steps(wait(1.5), shot("3_after_death_on_select"))),
 	P.only("host", {
 		run = function(S)
-			S.check(not told(), "host on blind select is not told yet (opponent lives "
-				.. tostring(PVP.GAME.enemy and PVP.GAME.enemy.lives) .. ")")
+			S.check(
+				not told(),
+				"host on blind select is not told yet (opponent lives "
+					.. tostring(PVP.GAME.enemy and PVP.GAME.enemy.lives)
+					.. ")"
+			)
 			S.check(PVP.GAME.result_handled ~= true, "the match is not decided before the host reaches the blind")
 		end,
 	}),
