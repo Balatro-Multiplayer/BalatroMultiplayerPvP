@@ -77,8 +77,13 @@ end
 -- Hook for end of pvp context (slightly scuffed)
 local evaluate_round_ref = G.FUNCS.evaluate_round
 G.FUNCS.evaluate_round = function()
-	if G.after_pvp then
-		G.after_pvp = nil
+	if PVP.GAME.in_pvp_blind then
+		PVP.GAME.in_pvp_blind = false
+		-- Our ante-up has taken the old Pizza discards off by now, so these last the next ante.
+		if PVP.GAME.pizza_pending > 0 then
+			PVP.add_pizza_discards(PVP.GAME.pizza_pending)
+			PVP.GAME.pizza_pending = 0
+		end
 		SMODS.calculate_context({ mp_end_of_pvp = true })
 	end
 	evaluate_round_ref()

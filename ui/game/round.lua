@@ -1,6 +1,13 @@
 -- Contains function overrides (monkey-patches) for round-related functionality
 -- Overrides functions like ease_ante, ease_round, reset_blinds, EventManager:add_event
 
+-- Pizza discards last until the next ante-up, which takes them off (ease_ante below).
+function PVP.add_pizza_discards(amount)
+	PVP.GAME.pizza_discards = PVP.GAME.pizza_discards + amount
+	G.GAME.round_resets.discards = G.GAME.round_resets.discards + amount
+	ease_discard(amount)
+end
+
 local ease_ante_ref = ease_ante
 function ease_ante(mod)
 	if PVP.is_mp_or_practice() and not PVP.LOBBY.config.disable_live_and_timer_hud then

@@ -22,19 +22,20 @@ MPAPI.Joker({
 		PVP.UTILS.add_nemesis_info(info_queue)
 		return { vars = { card.ability.extra.discards, card.ability.extra.discards_nemesis } }
 	end,
-	-- Opponent receives the discard count directly: gains discards this round (was action_eat_pizza).
+	-- The Nemesis ate their Pizza at the end of the PvP blind. If we are still in it, our own
+	-- ante-up would take the discards off, so they wait until the round ends (overrides/game.lua).
 	receive = function(self, context)
 		local discards = context.data
 		PVP.RLOG.record(MPAPI.OPCODE.NET_PIZZA, discards, "action:netPizza,discards:" .. tostring(discards))
-		PVP.GAME.pizza_discards = PVP.GAME.pizza_discards + discards
-		G.GAME.round_resets.discards = G.GAME.round_resets.discards + discards
-		ease_discard(discards)
+		if PVP.GAME.in_pvp_blind then
+			PVP.GAME.pizza_pending = PVP.GAME.pizza_pending + discards
+		else
+			PVP.add_pizza_discards(discards)
+		end
 	end,
 	calculate = function(self, card, context)
 		if context.mp_end_of_pvp and not context.blueprint and not PVP.is_phantom(card) then
-			PVP.GAME.pizza_discards = PVP.GAME.pizza_discards + card.ability.extra.discards
-			G.GAME.round_resets.discards = G.GAME.round_resets.discards + card.ability.extra.discards
-			ease_discard(card.ability.extra.discards)
+			PVP.add_pizza_discards(card.ability.extra.discards)
 			card:remove_from_deck()
 			card:start_dissolve({ G.C.RED }, nil, 1.6)
 			return {
