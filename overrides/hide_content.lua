@@ -59,9 +59,7 @@ local function hook(orig, type)
 		elseif type == "Back" and not PVP.lobby_back_allowed("b_mp_almanac") then
 			G.P_CENTER_POOLS.Back = G.P_CENTER_POOLS.Back_without_almanac
 		end
-		if type == "Back" then
-			G.P_CENTER_POOLS[type] = PVP.with_challenge_deck(G.P_CENTER_POOLS[type])
-		end
+		if type == "Back" then G.P_CENTER_POOLS[type] = PVP.with_challenge_deck(G.P_CENTER_POOLS[type]) end
 		local results = orig(...)
 		G.P_CENTER_POOLS[type] = temp
 		return results
