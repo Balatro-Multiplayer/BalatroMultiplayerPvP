@@ -15,7 +15,7 @@ PVP.VERIFIED_DEFAULTS = {
 	starting_lives = 4, pvp_start_round = 2,
 	gold_on_life_loss = true, no_gold_on_round_loss = false, death_on_round_loss = true,
 	the_order = true, normal_bosses = false, preview_disabled = false,
-	smallerworld = false, trap_cards = false, timer = true, timer_base_seconds = 150,
+	smallerworld = false, trap_cards = false, bingbong = false, timer = true, timer_base_seconds = 150,
 	timer_increment_seconds = 60, pvp_countdown_seconds = 3,
 	different_seeds = false, custom_seed = "random", different_decks = false, random_loadout = false,
 }
