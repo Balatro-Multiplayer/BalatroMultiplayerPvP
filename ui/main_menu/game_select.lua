@@ -12,13 +12,13 @@ local MODE_COLOUR = PVP.MODE_COLOUR
 -- Practice: one pillar per ruleset; key is the ruleset key and the name is its display name.
 local PRACTICE_MODES = {
 	{ key = PVP.RulesetKey.BALANCED,
-		desc = { "Minor balance", "changes for MP" }, button = "mp_pvp_practice_balanced", colour = HEX(MODE_COLOUR.balanced), chip_row = CHIP_ROW.balanced },
+		desc_keys = { "k_pvp_balanced_1", "k_pvp_balanced_2" }, button = "mp_pvp_practice_balanced", colour = HEX(MODE_COLOUR.balanced), chip_row = CHIP_ROW.balanced },
 	{ key = PVP.RulesetKey.EXPANDED,
-		desc = { "Standardized and", "balanced for MP" }, button = "mp_pvp_practice_expanded", colour = HEX(MODE_COLOUR.expanded), chip_row = CHIP_ROW.expanded },
+		desc_keys = { "k_pvp_private_default", "k_pvp_expanded_1", "k_pvp_expanded_2" }, button = "mp_pvp_practice_expanded", colour = HEX(MODE_COLOUR.expanded), chip_row = CHIP_ROW.expanded },
 	{ key = PVP.RulesetKey.VANILLA,
-		desc = { "Normal Balatro", "with PvP blinds" }, button = "mp_pvp_practice_vanilla", colour = HEX(MODE_COLOUR.vanilla), chip_row = CHIP_ROW.vanilla },
+		desc_keys = { "k_pvp_vanilla_1", "k_pvp_vanilla_2" }, button = "mp_pvp_practice_vanilla", colour = HEX(MODE_COLOUR.vanilla), chip_row = CHIP_ROW.vanilla },
 	{ key = PVP.RulesetKey.SMALLWORLD,
-		desc = { "75% of cards are", "banned at random" }, button = "mp_pvp_practice_smallworld", colour = HEX(MODE_COLOUR.smallworld), chip_row = CHIP_ROW.smallworld },
+		desc_keys = { "k_pvp_smallworld_1", "k_pvp_smallworld_2" }, button = "mp_pvp_practice_smallworld", colour = HEX(MODE_COLOUR.smallworld), chip_row = CHIP_ROW.smallworld },
 }
 
 -- key is the gamemode key PVP.pvp_create_private_lobby takes (pvp_api/flow.lua). The Party
@@ -26,16 +26,16 @@ local PRACTICE_MODES = {
 -- function because pvp_api (PVP.LobbyAccess) loads after the ui files.
 local function lobby_modes()
 	return {
-		{ key = "pvp_nemesis", name = "Nemesis",
-			desc = { "Face a different", "Nemesis every ante" }, button = "mp_pvp_create_lobby_nemesis", colour = HEX(MODE_COLOUR.nemesis), chip_row = CHIP_ROW.nemesis },
+		{ key = "pvp_nemesis", name = { localize("k_pvp_gamemode_nemesis"), localize("k_pvp_default") },
+			desc_keys = { "k_pvp_friend_1v1", "k_pvp_rotation_1", "k_pvp_rotation_2" }, button = "mp_pvp_create_lobby_nemesis", colour = HEX(MODE_COLOUR.nemesis), chip_row = CHIP_ROW.nemesis },
 		{ key = "pvp_royale", name = { "Battle", "Royale" },
-			desc = { "Free for all;", "bottom half lose" }, button = "mp_pvp_create_lobby_royale", colour = HEX(MODE_COLOUR.royale), chip_row = CHIP_ROW.royale },
-		{ key = "pvp_manhunt", name = "Manhunt",
-			desc = { "Hunters team up", "to stop a Runner" }, button = "mp_pvp_create_lobby_manhunt", colour = HEX(MODE_COLOUR.manhunt), chip_row = CHIP_ROW.manhunt },
-		{ key = "pvp_teams", name = "Teams",
-			desc = { "Team vs team;", "best score wins" }, button = "mp_pvp_create_lobby_teams", colour = HEX(MODE_COLOUR.teams), chip_row = CHIP_ROW.teams },
+			desc_keys = { "k_pvp_royale_1", "k_pvp_royale_2" }, button = "mp_pvp_create_lobby_royale", colour = HEX(MODE_COLOUR.royale), chip_row = CHIP_ROW.royale },
+		{ key = "pvp_manhunt", name_key = "k_pvp_gamemode_manhunt",
+			desc_keys = { "k_pvp_manhunt_1", "k_pvp_manhunt_2" }, button = "mp_pvp_create_lobby_manhunt", colour = HEX(MODE_COLOUR.manhunt), chip_row = CHIP_ROW.manhunt },
+		{ key = "pvp_teams", name_key = "k_pvp_gamemode_teams",
+			desc_keys = { "k_pvp_teams_1", "k_pvp_teams_2" }, button = "mp_pvp_create_lobby_teams", colour = HEX(MODE_COLOUR.teams), chip_row = CHIP_ROW.teams },
 		{ key = PVP.LobbyAccess.PARTY, name_key = "k_party",
-			desc_keys = { "k_party_desc_1", "k_party_desc_2" }, button = "mp_pvp_create_lobby_party", colour = HEX(MODE_COLOUR.party), chip_row = CHIP_ROW.party },
+			desc_keys = { "k_pvp_party_1", "k_pvp_party_2", "k_pvp_party_3" }, button = "mp_pvp_create_lobby_party", colour = HEX(MODE_COLOUR.party), chip_row = CHIP_ROW.party },
 	}
 end
 
@@ -61,9 +61,6 @@ local function pillar_name(mode, intent)
 end
 
 local function pillar_description(mode)
-	if not mode.desc_keys then
-		return mode.desc
-	end
 	local lines = {}
 	for i, key in ipairs(mode.desc_keys) do
 		lines[i] = localize(key)

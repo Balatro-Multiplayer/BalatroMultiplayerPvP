@@ -22,29 +22,25 @@ local MODE_COLOUR = PVP.MODE_COLOUR
 -- Vanilla and Major League lock The Order off; the other ranked pillars inherit On.
 --
 -- Ranked: always exactly 2 players -- see pvp_api/queue.lua's own comment on this.
--- desc lines are hand-wrapped to roughly Nemesis's own second line ("Nemesis every ante", 19
--- chars) rather than left as whatever length the source description happened to be -- a couple
--- (Battle Royale, Teams) were 25+ chars per line before this and visibly overran their card
--- (2026-09-08 user feedback). No code-level truncation/wrapping added; this is just each string
--- rewritten by hand to fit.
+-- Hand-wrap descriptions to about 19 characters per line to fit the narrow cards.
 -- ruleset_key is the exact string PVP._join_ranked_ruleset stamps onto PVP.LOBBY.config.ruleset
 -- and PVP._active_queue_id.key (pvp_api/queue.lua) -- build_select below compares against it to
 -- decide whether this exact pillar's queue is the one currently active.
 local RANKED_MODES = {
 	{ key = "pvp_ranked_vanilla",
-		desc = { "Normal Balatro", "with PvP blinds" }, uses_order = false,
+		desc_keys = { "k_pvp_vanilla_1", "k_pvp_vanilla_2" }, uses_order = false,
 		queue_button = "mp_pvp_queue_ranked_vanilla", ruleset_key = PVP.RulesetKey.VANILLA, colour = HEX(MODE_COLOUR.vanilla), chip_row = CHIP_ROW.vanilla },
 	{ key = "pvp_ranked_balanced",
-		desc = { "Near-vanilla with", "a few reworks" }, uses_order = true,
+		desc_keys = { "k_pvp_balanced_1", "k_pvp_balanced_2" }, uses_order = true,
 		queue_button = "mp_pvp_queue_ranked_balanced", ruleset_key = PVP.RulesetKey.BALANCED, colour = HEX(MODE_COLOUR.balanced), chip_row = CHIP_ROW.balanced },
 	{ key = "pvp_ranked_expanded",
-		desc = { "Balanced plus more", "reworks and MP cards" }, uses_order = true,
+		desc_keys = { "k_pvp_expanded_1", "k_pvp_expanded_2" }, uses_order = true,
 		queue_button = "mp_pvp_queue_ranked_expanded", ruleset_key = PVP.RulesetKey.EXPANDED, colour = HEX(MODE_COLOUR.expanded), chip_row = CHIP_ROW.expanded },
 	{ key = "pvp_ranked_majorleague", short_name = "MLBa",
 		desc = { "Follows the MLBa", "ruleset" }, uses_order = false,
 		queue_button = "mp_pvp_queue_ranked_majorleague", ruleset_key = PVP.RulesetKey.MAJORLEAGUE, colour = HEX(MODE_COLOUR.mlba), chip_row = CHIP_ROW.mlba },
 	{ key = "pvp_smallworld_ranked",
-		desc = { "75% of cards are", "banned at random" }, uses_order = true,
+		desc_keys = { "k_pvp_smallworld_1", "k_pvp_smallworld_2" }, uses_order = true,
 		queue_button = "mp_pvp_queue_ranked_smallworld", ruleset_key = PVP.RulesetKey.SMALLWORLD, colour = HEX(MODE_COLOUR.smallworld_ranked), chip_row = CHIP_ROW.smallworld_ranked },
 	{
 		key = "almanac_preview",
@@ -71,17 +67,17 @@ local RANKED_MODES = {
 -- above (e.g. "pvp_smallworld_casual" vs. gamemode_key "pvp_smallworld") -- `key` is just this
 -- page's own UI item id, unrelated to the wire gamemode key.
 local CASUAL_MODES = {
-	{ key = "pvp_nemesis", name = "Nemesis",
-		desc = { "One Nemesis,", "head to head" }, uses_order = true,
+	{ key = "pvp_nemesis", name_key = "k_pvp_gamemode_nemesis",
+		desc_keys = { "k_pvp_casual_1v1_1", "k_pvp_casual_1v1_2" }, uses_order = true,
 		queue_button = "mp_pvp_queue_casual_nemesis", gamemode_key = "pvp_nemesis", colour = HEX(MODE_COLOUR.nemesis), chip_row = CHIP_ROW.nemesis },
 	{ key = "pvp_royale", name = { "Battle", "Royale" },
-		desc = { "Free for all;", "bottom half lose" }, uses_order = true,
+		desc_keys = { "k_pvp_royale_1", "k_pvp_royale_2" }, uses_order = true,
 		queue_button = "mp_pvp_queue_casual_royale", gamemode_key = "pvp_royale", colour = HEX(MODE_COLOUR.royale), chip_row = CHIP_ROW.royale },
-	{ key = "pvp_teams", name = "Teams",
-		desc = { "Team vs team;", "best score wins" }, uses_order = true,
+	{ key = "pvp_teams", name_key = "k_pvp_gamemode_teams",
+		desc_keys = { "k_pvp_teams_1", "k_pvp_teams_2" }, uses_order = true,
 		queue_button = "mp_pvp_queue_casual_teams", gamemode_key = "pvp_teams", colour = HEX(MODE_COLOUR.teams), chip_row = CHIP_ROW.teams },
 	{ key = "pvp_smallworld_casual", display_ruleset = PVP.RulesetKey.SMALLWORLD,
-		desc = { "75% of cards are", "banned at random" }, uses_order = true,
+		desc_keys = { "k_pvp_smallworld_1", "k_pvp_smallworld_2" }, uses_order = true,
 		queue_button = "mp_pvp_queue_casual_smallworld", gamemode_key = "pvp_smallworld", colour = HEX(MODE_COLOUR.smallworld), chip_row = CHIP_ROW.smallworld },
 }
 
