@@ -98,7 +98,9 @@ G.FUNCS.skip_blind = function(e)
 		-- RLOG's skip_blind opcode is now recorded once, generically, by
 		-- BalatroMultiplayerAPI/api/replay/generic_codes.lua's own
 		-- G.FUNCS.skip_blind hook -- nothing left to do here.
-
+	end
+	-- A replayed run has no lobby code, but a rejoin goes on with its counters.
+	if PVP.LOBBY.code or PVP.SP.playback_gamemode then
 		--Update the furthest blind
 		local temp_furthest_blind = 0
 		if G.GAME.round_resets.blind_states.Big == "Skipped" then
@@ -112,7 +114,7 @@ G.FUNCS.skip_blind = function(e)
 		PVP.GAME.furthest_blind = (temp_furthest_blind > PVP.GAME.furthest_blind) and temp_furthest_blind
 			or PVP.GAME.furthest_blind
 
-		PVP.ACTIONS.set_furthest_blind(PVP.GAME.furthest_blind)
+		if PVP.LOBBY.code then PVP.ACTIONS.set_furthest_blind(PVP.GAME.furthest_blind) end
 	end
 end
 

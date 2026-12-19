@@ -44,7 +44,7 @@ end
 -- Tell the opponent our hands/skips/lives. Goes through the Nemesis blind's own
 -- sync, not MPAPI.calculate_blind: that only reaches the blind we are on now, which
 -- is not Nemesis at blind start or skip.
-local function relay_enemy_info(payload)
+function PVP.relay_enemy_info(payload)
 	local nemesis = G.P_BLINDS and G.P_BLINDS.bl_mp_nemesis
 	if nemesis then nemesis:sync(payload) end
 end
@@ -121,7 +121,7 @@ local ROUTES = {
 		if PVP.RLOG then
 			PVP.RLOG.record(MPAPI.OPCODE.HAND_RESULT, { PVP.Score.from_game_value(msg.score), msg.handsLeft })
 		end
-		relay_enemy_info({ score = msg.score, handsLeft = msg.handsLeft, skips = my_skips(), lives = my_lives() })
+		PVP.relay_enemy_info({ score = msg.score, handsLeft = msg.handsLeft, skips = my_skips(), lives = my_lives() })
 	end,
 	setAnte = function(msg)
 		broadcast("pvp_set_ante", { ante = msg.ante })
@@ -137,10 +137,10 @@ local ROUTES = {
 		-- See playHand's hand_result comment above -- same rationale, for discards:
 		-- recorded BEFORE the relay so a match-ending skip still logs.
 		if PVP.RLOG then PVP.RLOG.record(MPAPI.OPCODE.HAND_RESULT, { my_score_text(), my_hands() }) end
-		relay_enemy_info({ score = my_score_text(), handsLeft = my_hands(), skips = msg.skips, lives = my_lives() })
+		PVP.relay_enemy_info({ score = my_score_text(), handsLeft = my_hands(), skips = msg.skips, lives = my_lives() })
 	end,
 	startAnteTimer = function(msg)
-		broadcast("pvp_ante_timer", { time = msg.time, isPvP = msg.isPvP })
+		broadcast("pvp_ante_timer", { time = msg.time, isPvP = msg.isPvP, rejoined = msg.rejoined })
 	end,
 	restartAnteTimer = function(msg)
 		broadcast("pvp_restart_ante_timer", { time = msg.time, rejoined = msg.rejoined })

@@ -35,6 +35,6 @@ function PVP.AnteTimer.on_opponent_back()
 	if PVP.GAME.nemesis_timer_started then
 		PVP.ACTIONS.announce_ante_timer_restart(PVP.GAME.timer, true)
 	elseif PVP.GAME.timer_started then
-		PVP.ACTIONS.announce_ante_timer(PVP.GAME.timer)
+		PVP.ACTIONS.announce_ante_timer(PVP.GAME.timer, true)
 	end
 end

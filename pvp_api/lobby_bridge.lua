@@ -429,8 +429,16 @@ PVP.setup_lobby_mirror = function(lobby)
 		refresh()
 	end)
 
-	lobby:on(MPAPI.LobbyEvent.PLAYER_CATCHING_UP, function()
+	lobby:on(MPAPI.LobbyEvent.PLAYER_CATCHING_UP, function(player_id, catching_up)
 		PVP.refresh_catching_up_badge()
+		-- A crashed client's last message can reach the server after the crash and mark the player
+		-- back too early, so the resend on PLAYER_RECONNECTED misses them. Send it again.
+		-- Not needed once every server has BalatroMultiplayerServer#123, which fixes the cause.
+		if player_id ~= lobby.player_id and not catching_up then
+			PVP.referee_on_player_reconnected(player_id)
+			PVP.AnteTimer.on_opponent_back()
+			PVP.resend_round_score()
+		end
 	end)
 
 	lobby:on(MPAPI.LobbyEvent.PLAYER_JOINED, function(player_id)
@@ -533,6 +541,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		if player_id ~= lobby.player_id then
 			PVP.referee_on_player_reconnected(player_id)
 			PVP.AnteTimer.on_opponent_back()
+			PVP.resend_round_score()
 			return
 		end
 		-- The host may have changed while we were away.

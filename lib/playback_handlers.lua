@@ -396,7 +396,8 @@ end)
 
 MPAPI.playback.register_handler('pvp', MPAPI.OPCODE.SET_ANTE_KEY, function(args, ctx)
 	if ctx.is_pov then
-		PVP.GAME.ante_key = args
+		-- The server's log wraps a single value in a list.
+		PVP.GAME.ante_key = type(args) == "table" and args[1] or args
 	end
 	-- Non-POV: the ante-key itself has no display meaning for the opponent
 	-- side (see functions.lua's own comment -- it's a dedup guard, not

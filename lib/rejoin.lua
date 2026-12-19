@@ -6,7 +6,7 @@
 -- Lives and the Nemesis or Teams target are not rebuilt here. The host sends them when it hears
 -- the player is back (PVP.referee_on_player_reconnected); MPAPI holds those messages while the
 -- player catches up and plays them once the lobby is attached, after the mirror below has reset
--- the game state. The opponent's REPLAY_TAIL is held and applied the same way
+-- the live part of the game state. The opponent's REPLAY_TAIL is held and applied the same way
 -- (pvp_api/lobby_bridge.lua).
 --
 -- PvP sets a catch-up limit: the server forfeits a seat that is still catching up after 3 min
@@ -23,6 +23,23 @@ local function read_run_info(args, bootstrap)
 	bootstrap.deck = args.deck
 end
 
+-- What the live match decides, so the catch-up's values are dropped. Everything else in PVP.GAME
+-- belongs to the rebuilt run.
+local LIVE_KEYS = {
+	"lives",
+	"ready_blind",
+	"ready_blind_text",
+	"next_blind_context",
+	"end_pvp",
+	"pvp_countdown_in_progress",
+	"round_sync",
+	"entry_sync",
+	"timer_started",
+	"nemesis_timer_started",
+	"timer_threshold_pending",
+}
+local LIVE_ENEMY_KEYS = { "score", "real_score", "score_text", "hands", "hands_text", "info_received" }
+
 -- The live lobby replaces the local playback one.
 local function attach(lobby, _ctx)
 	-- _start_playback ran the catch-up as a practice session; left set, the resumed run stays in
@@ -32,7 +49,19 @@ local function attach(lobby, _ctx)
 	PVP._pvp_kind = PVP.rejoined_lobby_kind(lobby)
 	-- The same wiring PVP.pvp_join_lobby does (opponent mirror, HUD, lobby events). It runs before
 	-- MPAPI plays the held messages, so the host's lives and target resend lands on a reset state.
+	local run_state = PVP.GAME
 	PVP.setup_lobby_mirror(lobby)
+	-- The mirror starts a new PVP.GAME. Keep the run's own table: it has the run's counters, and
+	-- the HUD already on screen reads the opponent's score from it.
+	for _, key in ipairs(LIVE_KEYS) do
+		run_state[key] = PVP.GAME[key]
+	end
+	for _, key in ipairs(LIVE_ENEMY_KEYS) do
+		run_state.enemy[key] = PVP.GAME.enemy[key]
+	end
+	PVP.GAME = run_state
+	-- The money check (lovely/ce.toml) only counts in a live lobby, so it missed the catch-up's money.
+	PVP.GAME.real_money = tostring(G.GAME.dollars)
 	-- The rebuilt state knows none of the opponent's skips. Their first update carries the whole
 	-- run's total, which must be taken as the baseline, not counted as skips since the last PvP.
 	PVP.GAME.enemy.skips_resync = true
