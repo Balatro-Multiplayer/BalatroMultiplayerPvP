@@ -2152,8 +2152,8 @@ end
 
 -- A player left while a pending death waits (called on every client from
 -- PLAYER_LEFT and pvp_forfeit). In a 2-player match the dead player leaving loses;
--- with more players or teams it is not a forfeit. The
--- opponent leaving before beating the blind makes the dead player the winner.
+-- with more players or teams it is not a forfeit. The opponent leaving before
+-- beating the blind makes the dead player the winner.
 -- Returns true when the leave belongs to the pending death, so the caller skips
 -- the gamemode's forfeit hook.
 function PVP.referee_pending_death_on_player_gone(player_id)

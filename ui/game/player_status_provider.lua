@@ -11,16 +11,11 @@
 -- this client. A player never seen in either source is assumed alive
 -- (returns false, not debuffed) rather than guessed at.
 MPAPI.register_player_status_provider(PVP.id, function(lobby, player_data)
-	local id = player_data.id
-
-	if PVP.REF and PVP.REF.players and PVP.REF.players[id] then
-		return (PVP.REF.players[id].lives or 1) <= 0
-	end
-
-	local cached = PVP._player_lives_cache and PVP._player_lives_cache[id]
-	if cached ~= nil then
-		return cached <= 0
-	end
-
-	return false
+	local lives = PVP.lives_of(player_data.id, {
+		ref_players = PVP.REF and PVP.REF.players,
+		pending_death = PVP.REF and PVP.REF.pending_death,
+		self_id = lobby.player_id,
+		cache = PVP._player_lives_cache,
+	})
+	return (lives or 1) <= 0
 end)
