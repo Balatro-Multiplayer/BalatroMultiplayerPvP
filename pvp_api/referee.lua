@@ -1204,7 +1204,19 @@ local function start_blind_2p(from, opp)
 
 	-- firstPlayer is the id of whichever player readied first.
 	local first_id = me.first_ready and from or (enemy.first_ready and opp or nil)
-	commit_round_start({ from, opp }, first_id or "", round_id)
+	local rules = PVP.SHARED_RULES
+	local ante = me.ante or 1
+	if rules and rules.enabled(MPAPI.get_current_lobby()) and ante >= 3 then
+		-- The server owns this start and re-sends its resolution via pvp_rules_sync.
+		broadcast("pvp_rules_open", {
+			first_player = first_id or from,
+			starting_hands = starting_hands_by_id({ from, opp }),
+			round_id = round_id,
+			ante = ante,
+		})
+	else
+		commit_round_start({ from, opp }, first_id or "", round_id)
+	end
 end
 
 -- The answers are in: start the blind if everyone is still marked ready (an unready
@@ -2038,6 +2050,7 @@ end
 
 -- failTimer (non-PvP ante timer): sender loses a life; match ends only when exactly
 -- one player remains alive. Same N>2 progress-nudge as referee_on_fail_round.
+-- No pending death: a timer death isn't a failed blind, so the match is decided at once.
 function PVP.referee_on_fail_timer(from)
 	if not is_host() then
 		return
@@ -2052,10 +2065,6 @@ function PVP.referee_on_fail_timer(from)
 		resolve_team_pending()
 	end
 	if pl.lives == 0 then
-		if begin_pending_death(pl) or begin_team_pending_death(pl) then
-			return
-		end
-		begin_many_pending_death(pl)
 		if check_any_win() then
 			return
 		end

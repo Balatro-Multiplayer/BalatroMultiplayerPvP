@@ -347,6 +347,12 @@ function Game:update(dt)
 
 	-- Bail fast: not an PVP PvP-timer context
 	if G.STATE == G.STATES.GAME_OVER then return end
+	-- Almanac pauses: no tick while the shared-rules pick is open, or while the
+	-- deck draft has an unanswered offer, is applying a pick, or is still owed
+	-- for this ante (ante advanced past last_ante; the gate is about to offer).
+	if PVP.SHARED_RULES.offer then return end
+	local draft = G.GAME and G.GAME.almanac_draft
+	if draft and (draft.pending or draft.busy or G.GAME.round_resets.ante > draft.last_ante) then return end
 	if not PVP.LOBBY.code then return end
 	if not PVP.LOBBY.config.timer then return end
 	if PVP.GAME.timer_consumed then return end
@@ -462,16 +468,11 @@ end
 -- threshold (MLBa) keeps adding time for each of the player's own skips.
 function PVP.UI.update_matching_skip_timer(from_opponent)
 	local increment = PVP.LOBBY.config.timer_increment_seconds or 0
-	if
-		not PVP.LOBBY.config.timer
-		or increment <= 0
-		or PVP.is_any_layer_active({ "no_animation_timer", "pressure_timer" })
-	then
-		return
-	end
-	local threshold = PVP.UTILS.timer_display_threshold() > 0
+	if not PVP.LOBBY.config.timer or increment <= 0 then return end
+	local mode = PVP.UTILS.skip_increment_mode()
+	if mode == "opponent" then return end
 	local change = 0
-	if not threshold then
+	if mode == "unmatched" then
 		-- The baseline moves even while the gate below is closed, so a skip made
 		-- during a running timer is not paid out again later.
 		local diff = math.max((PVP.GAME.skips_before_pvp or 0) - (PVP.GAME.enemy.skips_before_pvp or 0), 0)
@@ -481,7 +482,7 @@ function PVP.UI.update_matching_skip_timer(from_opponent)
 	if PVP.GAME.timer_started or PVP.GAME.nemesis_timer_started or PVP.GAME.timer_consumed then
 		return
 	end
-	if threshold then
+	if mode == "own" then
 		if not from_opponent then PVP.UI.restore_timer(increment) end
 		return
 	end

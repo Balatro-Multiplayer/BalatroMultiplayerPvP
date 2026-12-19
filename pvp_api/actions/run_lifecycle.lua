@@ -120,6 +120,8 @@ end
 -- Wire PvP's Draft policy and presentation into MPAPI.BanPick.
 function PVP._ban_pick_config_for(gm_def, ruleset)
 	local bp = gm_def.ban_pick
+	local almanac = MPAPI.resolve_ruleset_field(ruleset, "draft_policy") == "almanac"
+	if almanac then bp = PVP.DRAFT.almanac_policy end
 	local max_stake = (PVP.DECK and PVP.DECK.MAX_STAKE and PVP.DECK.MAX_STAKE > 0) and PVP.DECK.MAX_STAKE or 8
 	return {
 		id = PVP.SETUP.Step.DRAFT,
@@ -142,7 +144,7 @@ function PVP._ban_pick_config_for(gm_def, ruleset)
 			return board
 		end,
 		-- The server shuffles the pool; show it lowest stake first, then by deck.
-		tile_order = PVP.DRAFT.tile_order,
+		tile_order = almanac and PVP.DRAFT.almanac_tile_order or PVP.DRAFT.tile_order,
 		max_stake = max_stake,
 		-- Pin an enlarged stake chip to each deck back's corner (the stock back sticker is too small
 		-- to read at this tile size). The chip is its own object: hovering it shows what the stake
@@ -201,11 +203,13 @@ function PVP._ban_pick_config_for(gm_def, ruleset)
 				Node.hover(self)
 			end
 		end,
-		on_refresh = function()
+		-- Only the matchmaking controls carry the inline Draft panel; a private lobby
+		-- (Almanac's only way in) gets MPAPI's own overlay instead.
+		on_refresh = PVP.is_matchmaking() and function()
 			if PVP.lobby and PVP.lobby.refresh_mm_status then
 				PVP.lobby.refresh_mm_status()
 			end
-		end,
+		end or nil,
 	}
 end
 
@@ -265,6 +269,13 @@ function PVP.on_game_start(params)
 				lobby:set_metadata({ cocktail_recipe = PVP.cocktail_recipe() })
 			end
 		end
+		local required_back = MPAPI.resolve_ruleset_field(PVP.LOBBY.config.ruleset, "required_back")
+		if required_back then
+			-- The required deck is the whole loadout: no sleeve or challenge rides on it.
+			deck_ref = required_back
+			PVP.LOBBY.config.sleeve, PVP.LOBBY.deck.sleeve = "sleeve_casl_none", "sleeve_casl_none"
+			PVP.LOBBY.config.challenge, PVP.LOBBY.deck.challenge = "", ""
+		end
 		if deck_ref then
 			-- Draft survivors are center KEYS (e.g. 'b_red'); PVP's run start wants a deck
 			-- NAME. Resolve either form to a name, and pin it as the lobby deck so PVP's
@@ -297,7 +308,7 @@ function PVP.on_game_start(params)
 		plan = PVP.SETUP.plan(
 			meta.queue_mode,
 			PVP._pvp_kind == PVP.LobbyAccess.CASUAL,
-			PVP.is_matchmaking and PVP.is_matchmaking(),
+			(PVP.is_matchmaking and PVP.is_matchmaking()) or meta.ruleset == "ruleset_mp_almanac",
 			#((started and started.players) or lobby:get_players()),
 			gm_def and gm_def.ban_pick,
 			PVP._pvp_kind == PVP.LobbyAccess.PRIVATE and meta.deck_mode == PVP.DeckMode.DRAFT

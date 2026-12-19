@@ -60,6 +60,7 @@ end
 -- button lands in the G.FUNCS.start_run wrapper (overrides/run_start.lua), which publishes
 -- the pick to the lobby metadata.
 G.FUNCS.lobby_choose_deck = function(e)
+	if not PVP.lobby.can_choose_deck() then return end
 	G.FUNCS.setup_run(e)
 	if G.OVERLAY_MENU then
 		local seed = G.OVERLAY_MENU:get_UIE_by_ID("run_setup_seed")
@@ -69,6 +70,7 @@ G.FUNCS.lobby_choose_deck = function(e)
 	end
 end
 
+-- Lobby Options (ui/lobby/options/). Also the seed entry overlay's Back.
 G.FUNCS.mp_pvp_lobby_options = function()
-	G.FUNCS.overlay_menu({ definition = PVP.build_lobby_options() })
+	PVP.lobby_opts.open()
 end

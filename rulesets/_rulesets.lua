@@ -2,7 +2,7 @@
 -- Thin delegating wrapper around MPAPI.Ruleset: registers PvP rulesets into the
 -- shared MPAPI.Rulesets registry (dupe-key checking, required_params validation,
 -- `inject`'s G.P_CENTER_POOLS.Ruleset registration, and the default no-op
--- is_disabled/force_lobby_options methods all come from MPAPI's own RulesetBase
+-- is_disabled method all come from MPAPI's own RulesetBase
 -- for free) while keeping PvP's own active-ruleset/gamemode
 -- resolution (lobby / practice-mode -- MPAPI only knows about the lobby case,
 -- so this stays PvP-owned).
@@ -23,6 +23,7 @@ PVP.RulesetKey = {
 	VANILLA = "ruleset_mp_vanilla",
 	BALANCED = "ruleset_mp_balanced",
 	EXPANDED = "ruleset_mp_expanded",
+	ALMANAC = "ruleset_mp_almanac",
 	SMALLWORLD = "ruleset_mp_smallworld",
 	EXPERIMENTAL = "ruleset_mp_experimental",
 	MAJORLEAGUE = "ruleset_mp_majorleague",
@@ -32,6 +33,7 @@ local RULESET_NAME_KEY = {
 	[PVP.RulesetKey.VANILLA] = "k_vanilla",
 	[PVP.RulesetKey.BALANCED] = "k_mp_ruleset_balanced",
 	[PVP.RulesetKey.EXPANDED] = "k_mp_ruleset_expanded",
+	[PVP.RulesetKey.ALMANAC] = "k_almanac",
 	[PVP.RulesetKey.SMALLWORLD] = "k_smallworld",
 	[PVP.RulesetKey.EXPERIMENTAL] = "k_experimental",
 	[PVP.RulesetKey.MAJORLEAGUE] = "k_majorleague",

@@ -39,6 +39,26 @@ function PVP.UI.create_config_tab()
 				config = {
 					padding = 0,
 					align = "cm",
+					on_demand_tooltip = {
+						text = {
+							localize("k_preview_singleplayer_desc"),
+						},
+					},
+				},
+				nodes = {
+					create_toggle({
+						id = "preview_singleplayer_toggle",
+						label = localize("b_preview_singleplayer"),
+						ref_table = PVP.config,
+						ref_value = "preview_in_singleplayer",
+					}),
+				},
+			},
+			{
+				n = G.UIT.R,
+				config = {
+					padding = 0,
+					align = "cm",
 				},
 				nodes = {
 					{

@@ -178,7 +178,7 @@ function PVP.Ruleset(init)
 	MPAPI.Rulesets["ruleset_mp_" .. init.key] = MPAPI.resolve_layers(init)
 	return { inject = function() end }
 end
-SMODS, Tag, Back, Card = {}, {}, {}, {}
+SMODS, Tag, Back, Card, Game = {}, {}, {}, {}, {}
 PVP.LayerKey = PVP.LayerKey or { MULTIPLAYER_CONTENT = "multiplayer_content" }
 MPAPI.Layer(PVP.LayerKey.MULTIPLAYER_CONTENT, {})
 for _, name in ipairs({ "balanced", "expanded", "expanded_draft", "pvp_timer", "smallworld" }) do
@@ -193,6 +193,7 @@ PVP._pvp_action_helpers = setmetatable({}, {
 		return noop
 	end,
 })
+PVP.is_matchmaking = function() return false end
 dofile("pvp_api/actions/run_lifecycle.lua")
 -- Cocktail tiles ask for their own mix (lib/matchmaking_policy.lua): none here.
 PVP.MatchmakingPolicy = { tile_cocktail = noop }

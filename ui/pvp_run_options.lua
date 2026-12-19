@@ -29,7 +29,8 @@ G.FUNCS.mp_pvp_forfeit = function()
 		PVP.UI.show_contest_modal()
 		return
 	end
-	PVP.pvp_forfeit()
+	-- Forfeiting ends the match and cannot be undone: confirm first.
+	PVP.UI.show_confirm("forfeit")
 end
 
 -- Seed change is only offered for the first few minutes of a run.
@@ -52,7 +53,21 @@ PVP.create_run_options = function()
 		rows[#rows + 1] = { n = G.UIT.R, config = { align = "cm", padding = 0.08 }, nodes = { node } }
 	end
 
-	add_row(UIBox_button({ button = "settings", label = { localize("b_settings") }, minw = 5, focus_args = { snap_to = true } }))
+	local settings_button = UIBox_button({
+		button = "settings",
+		label = { localize("b_settings") },
+		minw = 5,
+		focus_args = { snap_to = true },
+	})
+	add_row(settings_button)
+
+	if G.GAME and G.GAME.almanac_draft then
+		add_row(UIBox_button({
+			button = "pvp_almanac_forecast",
+			label = { localize("k_almanac_forecast") },
+			minw = 5,
+		}))
+	end
 
 	-- Seed Change visibility/enabled state:
 	--   * hidden entirely when the gamemode sets seed_change_allowed = false

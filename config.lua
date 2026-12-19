@@ -10,6 +10,7 @@ return {
 		["TheOrder"] = true,
 		["Preview"] = false,
 	},
+	["preview_in_singleplayer"] = false,
 	["nemesis_layout"] = "standard",
 	["unlocked"] = true,
 	["preview"] = {},
