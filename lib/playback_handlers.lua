@@ -431,6 +431,11 @@ end)
 
 MPAPI.playback.register_handler('pvp', MPAPI.OPCODE.CASHOUT, function(_args, ctx)
 	if ctx.is_pov then
+		-- The referee ends a PvP blind the player wins with hands left, and the recording has no
+		-- event for that. Playback has no referee, so the Cash Out is what says the blind ended.
+		local S = G.STATES
+		local in_hand = G.STATE == S.SELECTING_HAND or G.STATE == S.HAND_PLAYED or G.STATE == S.DRAW_TO_HAND
+		if in_hand and PVP.is_pvp_boss() and G.GAME.current_round.hands_left > 0 then PVP.GAME.end_pvp = true end
 		-- Pay what the live player was paid: playback runs as practice, with no
 		-- referee life loss, so its own round eval misses the comeback bonus
 		-- (and pays a blind no_gold_on_round_loss withheld). Recordings from
