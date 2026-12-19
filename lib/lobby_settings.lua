@@ -72,6 +72,7 @@ PVP.LOBBY_SETTINGS = {
 		cat = "decks",
 		values = { "select", "draft", "different" },
 		default = "select",
+		description_variant = function(config) return config.ruleset == PVP.RulesetKey.ALMANAC and "almanac" or nil end,
 		needs = { draft = "server_referee" },
 		writes = { "deck_mode", "different_decks", "random_loadout" },
 		get = function(config)
@@ -331,7 +332,19 @@ function PVP.resolve_lobby_settings(config, choices, policy)
 	end
 end
 
+-- Online deck offers require the Almanac ruleset. Practice and singleplayer
+-- roll their own offers and have no lobby code.
+function PVP.lobby_back_allowed(back)
+	return not PVP.LOBBY.code
+		or PVP.LOBBY.config.ruleset == "ruleset_mp_almanac"
+		or (back ~= "b_mp_almanac" and back ~= "Almanac")
+end
+
 function PVP.resolve_current_lobby_settings()
 	local config = PVP.LOBBY.config
 	PVP.resolve_lobby_settings(config, PVP.LOBBY.setting_choices or {}, PVP.lobby_settings_policy(config.ruleset))
+	-- A rematch can change rulesets without reopening the picker. Clear both
+	-- the host's shared pick and any local Different Decks pick.
+	if not PVP.lobby_back_allowed(config.back) then config.back = "Red Deck" end
+	if not PVP.lobby_back_allowed(PVP.LOBBY.deck.back) then PVP.LOBBY.deck.back = "Red Deck" end
 end

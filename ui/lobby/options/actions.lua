@@ -86,7 +86,7 @@ end
 -- The rulesets a private lobby's host can pick, in header order.
 local function ruleset_keys()
 	local R = PVP.RulesetKey
-	return { R.VANILLA, R.BALANCED, R.EXPANDED, R.SMALLWORLD }
+	return { R.VANILLA, R.BALANCED, R.EXPANDED, R.ALMANAC, R.SMALLWORLD }
 end
 
 G.FUNCS.mp_pvp_opt_ruleset = function(e)

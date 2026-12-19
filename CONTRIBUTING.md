@@ -16,6 +16,15 @@ Otherwise, most other types of contributions we suggest opening an issue first t
 
 You are always welcome to use the MultiplayerAPI for your own standalone Multiplayer or Multiplayer extension mod.
 
+## New gameplay mechanics
+
+If a mechanic works across decks, start with a **mutator**. Implement it once as a reusable
+[layer](https://github.com/Balatro-Multiplayer/BalatroMultiplayerAPI/blob/main/docs/layers.md)
+so hosts can toggle it in Lobby Options and players can still choose their decks.
+
+A mutator is a complete contribution. Whether to build a deck, challenge or competitive
+format around it is a separate decision.
+
 ## Contribution Guidelines
 
 You are welcome to use AI as a tool in your contributions, but:

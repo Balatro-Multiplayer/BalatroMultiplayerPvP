@@ -193,6 +193,7 @@ PVP._pvp_action_helpers = setmetatable({}, {
 		return noop
 	end,
 })
+PVP.is_matchmaking = function() return false end
 dofile("pvp_api/actions/run_lifecycle.lua")
 -- Cocktail tiles ask for their own mix (lib/matchmaking_policy.lua): none here.
 PVP.MatchmakingPolicy = { tile_cocktail = noop }
