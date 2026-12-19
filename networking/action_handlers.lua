@@ -55,6 +55,7 @@ local function stop_timers()
 	PVP.GAME.timer_started = false
 	PVP.GAME.nemesis_timer_started = false
 	PVP.GAME.timer_threshold_pending = false
+	PVP.PvPTimeout.clear()
 end
 
 -- Reconnection state (persists across connections)
@@ -1102,11 +1103,6 @@ function PVP.ACTIONS.fail_timer()
 	PVP.ACTIONS.blind_result(false, boss_cash_out and "Small" or nil)
 	Client.send({
 		action = "failTimer",
-	})
-end
-function PVP.ACTIONS.fail_pvp_timer()
-	Client.send({
-		action = "failPvPTimer",
 	})
 end
 
