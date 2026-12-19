@@ -66,21 +66,12 @@ local function check(label, got, want)
 end
 
 local pending = { player_id = "a", opponent_id = "b", blind_key = "3:Big" }
-local function with(t, extra)
-	local out = {}
-	for k, v in pairs(t) do
-		out[k] = v
-	end
-	for k, v in pairs(extra or {}) do
-		out[k] = v
-	end
-	return out
-end
+local hidden = { player_id = "a", opponent_id = "b", blind_key = "3:Big", hidden_from = "b" }
 
 -- The survivor ("b") while the death is kept from them.
 setup("b")
 handlers.pvp_player_lives(nil, "host", { player_id = "a", lives = 0, lost = 1, hidden_from = "b" })
-handlers.pvp_death_pending(nil, "host", with(pending, { hidden_from = "b" }))
+handlers.pvp_death_pending(nil, "host", hidden)
 check("kept: the opponent still shows their life", PVP.GAME.enemy.lives, 1)
 check("kept: no life-lost sound", shown.sound, nil)
 check("kept: no pop-up", shown.notice, nil)
@@ -96,7 +87,7 @@ check("told: the pop-up shows once", shown.notice, 1)
 
 -- The dead player ("a") sees their screen once, even when it is sent again.
 setup("a")
-handlers.pvp_death_pending(nil, "host", with(pending, { hidden_from = "b" }))
+handlers.pvp_death_pending(nil, "host", hidden)
 handlers.pvp_death_pending(nil, "host", pending)
 check("dead player: out of lives screen shows once", shown.screen, 1)
 

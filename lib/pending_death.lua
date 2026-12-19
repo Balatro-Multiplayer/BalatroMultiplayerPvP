@@ -42,8 +42,7 @@ function PD.decide(pending, opponent_id, results, opponent)
 		return PD.Outcome.WIN, opponent_id
 	end
 	if opponent.lives <= 0 then
-		-- Out on that same blind: a draw. Out before reaching it: the dead player
-		-- got further, so they win.
+		-- Out before reaching that blind: the dead player got further.
 		if result == PD.BlindResult.FAILED then
 			return PD.Outcome.DRAW, nil
 		end

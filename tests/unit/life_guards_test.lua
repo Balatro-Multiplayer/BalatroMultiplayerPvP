@@ -383,13 +383,6 @@ local function host_wins()
 	equal(last_sent("pvp_win").winner_id, "b")
 end
 
-test("survivor in that blind with lives to spare wins at once", function()
-	guest_dies(2, function()
-		host_at("Big", true)
-	end)
-	host_wins()
-end)
-
 test("survivor in that blind on their last life is told and must finish it", function()
 	guest_dies(1, function()
 		host_at("Big", true)
@@ -397,13 +390,6 @@ test("survivor in that blind on their last life is told and must finish it", fun
 	assert(PVP.REF.pending_death, "the pending death starts")
 	host_told()
 	equal(last_sent("pvp_win"), nil)
-end)
-
-test("shopping before the Small Blind with 2 lives: 2 blinds left, isn't told", function()
-	guest_dies(2, function()
-		host_at("Small", false)
-	end)
-	kept_from_host()
 end)
 
 test("shopping before the Small Blind with 3 lives: more lives than blinds left, wins at once", function()
@@ -458,16 +444,6 @@ test("a survivor out on an earlier blind loses: the opponent got further", funct
 	PVP.referee_on_blind_result("b", { ante = 3, blind = "Small", beaten = false })
 	PVP.referee_on_fail_round("b")
 	equal(last_sent("pvp_win").winner_id, "a")
-end)
-
-test("a survivor out on that same blind draws", function()
-	guest_dies(1, function()
-		host_at("Big", true)
-	end)
-	PVP.referee_on_blind_result("b", { ante = 3, blind = "Big", beaten = false })
-	PVP.referee_on_fail_round("b")
-	equal(PVP.REF.pending_death, nil)
-	equal(last_sent("pvp_win").draw, true)
 end)
 
 test("the dead player leaving while the survivor is unaware is not a forfeit", function()

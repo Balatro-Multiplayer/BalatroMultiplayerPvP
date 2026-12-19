@@ -47,8 +47,7 @@ end
 A_host("pvp_player_lives", function(_at, _from, params)
 	local sid = self_id()
 	if params.hidden_from == sid then
-		-- The opponent's last life is kept from this survivor until they enter or get
-		-- past the blind it was lost on: they still see it.
+		-- A pending death kept from this survivor: the opponent still shows their last life.
 		params = { player_id = params.player_id, lives = 1 }
 	end
 	local lives = tonumber(params.lives)
@@ -116,7 +115,6 @@ A_host("pvp_death_pending", function(_at, _from, params)
 		return
 	end
 	if params.hidden_from == self_id() then
-		-- Kept from this survivor until they enter or get past that blind.
 		return
 	end
 	local known = PVP.GAME.pending_death

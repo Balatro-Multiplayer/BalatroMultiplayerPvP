@@ -947,7 +947,6 @@ function PVP.ACTIONS.set_location(location, blind)
 		location_blind = PVP.UTILS.get_blind_to_display(blind) or ""
 	end
 	location = location_type .. "-" .. location_blind
-	-- Which blind this is, for the referee's pending death (referee_on_location).
 	local ante = G.GAME and G.GAME.round_resets.ante
 	local slot = G.GAME and PVP.UTILS.next_blind_slot()
 
