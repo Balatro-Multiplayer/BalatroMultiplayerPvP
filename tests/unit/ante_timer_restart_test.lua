@@ -36,8 +36,9 @@ local function setup(lives, forgiveness)
 				table.insert(announced, time)
 				announced.rejoined = rejoined
 			end,
-			announce_ante_timer = function(time)
+			announce_ante_timer = function(time, rejoined)
 				announced.start = time
+				announced.start_rejoined = rejoined
 			end,
 		},
 	}
@@ -93,6 +94,7 @@ PVP.GAME.timer_started = true
 PVP.GAME.timer = 88
 PVP.AnteTimer.on_opponent_back()
 check("waiting side resends its start", announced.start, 88)
+check("waiting side marks the resend as rejoined", announced.start_rejoined, true)
 
 setup(2)
 PVP.GAME.nemesis_timer_started = false

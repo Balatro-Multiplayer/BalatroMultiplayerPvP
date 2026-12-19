@@ -140,7 +140,7 @@ local ROUTES = {
 		PVP.relay_enemy_info({ score = my_score_text(), handsLeft = my_hands(), skips = msg.skips, lives = my_lives() })
 	end,
 	startAnteTimer = function(msg)
-		broadcast("pvp_ante_timer", { time = msg.time, isPvP = msg.isPvP })
+		broadcast("pvp_ante_timer", { time = msg.time, isPvP = msg.isPvP, rejoined = msg.rejoined })
 	end,
 	restartAnteTimer = function(msg)
 		broadcast("pvp_restart_ante_timer", { time = msg.time, rejoined = msg.rejoined })
