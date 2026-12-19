@@ -445,12 +445,12 @@ test("a survivor out on an earlier blind loses: the opponent got further", funct
 	equal(last_sent("pvp_win").winner_id, "a")
 end)
 
-test("the dead player leaving while the survivor is unaware is not a forfeit", function()
+test("the dead player leaving while the survivor is unaware loses at once", function()
 	guest_dies(1, function()
 		host_at("Big", false)
 	end)
 	equal(PVP.referee_pending_death_on_player_gone("a"), true)
-	assert(PVP.REF.pending_death, "still pending")
+	host_wins()
 end)
 
 test("a reconnect's lives resend still keeps the death from the survivor", function()
@@ -459,6 +459,17 @@ test("a reconnect's lives resend still keeps the death from the survivor", funct
 	end)
 	PVP.referee_on_player_reconnected("b")
 	equal(last_sent("pvp_player_lives", "a").hidden_from, "b")
+end)
+
+test("the host's own lives display keeps the death hidden too", function()
+	guest_dies(1, function()
+		host_at("Big", false)
+	end)
+	dofile("lib/lives_lookup.lua")
+	local shown = { ref_players = PVP.REF.players, pending_death = PVP.REF.pending_death, self_id = "b" }
+	equal(PVP.lives_of("a", shown), 1)
+	host_at("Big", true)
+	equal(PVP.lives_of("a", shown), 0)
 end)
 
 test("a survivor whose location is unknown isn't told until they get past", function()

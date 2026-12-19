@@ -2136,7 +2136,8 @@ function PVP.referee_on_location(from, params)
 end
 
 -- A player left while a pending death waits (called on every client from
--- PLAYER_LEFT and pvp_forfeit). The dead player leaving is not a forfeit. The
+-- PLAYER_LEFT and pvp_forfeit). In a 2-player match the dead player leaving loses;
+-- with more players or teams it is not a forfeit. The
 -- opponent leaving before beating the blind makes the dead player the winner.
 -- Returns true when the leave belongs to the pending death, so the caller skips
 -- the gamemode's forfeit hook.
@@ -2168,9 +2169,22 @@ function PVP.referee_pending_death_on_player_gone(player_id)
 		return false
 	end
 	if is_host() then
-		resolve_pending_death()
+		if player_id == pending.player_id then
+			PVP.REF.pending_death = nil
+			declare_outcome({ winner_id = pending.opponent_id })
+		else
+			resolve_pending_death()
+		end
 	end
 	return true
+end
+
+-- A player out of lives who drops has nothing left to wait for: they lose there.
+function PVP.referee_on_player_disconnected(player_id)
+	local pending = PVP.REF.pending_death
+	if is_host() and pending and pending.player_id == player_id then
+		PVP.referee_pending_death_on_player_gone(player_id)
+	end
 end
 
 -- failPvPTimer: sender loses the PvP round on the timer (always a life; round or

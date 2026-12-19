@@ -39,6 +39,7 @@ MPAPI = {
 
 dofile("lib/version_gate.lua")
 PVP.refresh_verified_lobby = function() end -- lib/verified_lobby.lua has its own test
+PVP.referee_on_player_disconnected = function() end
 dofile("pvp_api/lobby_bridge.lua")
 
 local overlays = {}

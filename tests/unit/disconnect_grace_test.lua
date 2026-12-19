@@ -15,6 +15,7 @@ PVP = {
 	AnteTimer = { on_opponent_back = noop },
 	reconcile_round = noop,
 	referee_on_player_reconnected = noop,
+	referee_on_player_disconnected = noop,
 	reset_game_states = noop,
 	force_lobby_options = noop,
 	version = "1.0.3",
