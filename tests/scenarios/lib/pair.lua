@@ -126,18 +126,7 @@ function P.lobby(gamemode, configure)
 			end,
 			timeout = 20,
 			run = function()
-				if configure then
-					local config = PVP.LOBBY.config
-					configure(config)
-					-- Lobby settings are rebuilt from the player's choices, so a value written
-					-- straight into config is lost. Record each edited setting as a choice.
-					PVP.LOBBY.setting_choices = PVP.LOBBY.setting_choices or {}
-					for _, setting in ipairs(PVP.LOBBY_SETTINGS) do
-						PVP.LOBBY.setting_choices[setting.key] = PVP.lobby_setting_get(setting, config)
-					end
-					PVP.resolve_current_lobby_settings()
-					P.note("lobby config: starting_lives=" .. tostring(config.starting_lives))
-				end
+				if configure then configure(PVP.LOBBY.config) end
 				lobby():set_metadata(PVP.pvp_lobby_metadata(gamemode, PVP.LobbyAccess.PRIVATE))
 				P.put("lobby", lobby().code)
 			end,
