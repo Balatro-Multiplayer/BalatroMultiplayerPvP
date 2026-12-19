@@ -335,9 +335,7 @@ end)
 local function last_sent(key, player_id, to)
 	for i = #sent, 1, -1 do
 		local about = player_id == nil or sent[i].params.player_id == player_id
-		if sent[i].key == key and about and (to == nil or sent[i].to == to) then
-			return sent[i].params
-		end
+		if sent[i].key == key and about and (to == nil or sent[i].to == to) then return sent[i].params end
 	end
 	return nil
 end
@@ -359,9 +357,7 @@ local function guest_dies(lives, place)
 	end
 	PVP.LOBBY.config.death_on_round_loss = true
 	PVP.REF.players.b.lives = lives
-	if place then
-		place()
-	end
+	if place then place() end
 	PVP.referee_on_blind_result("a", { ante = 3, blind = "Big", beaten = false })
 	PVP.referee_on_fail_round("a")
 end
