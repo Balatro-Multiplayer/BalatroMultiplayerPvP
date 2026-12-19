@@ -501,8 +501,8 @@ PVP.setup_lobby_mirror = function(lobby)
 	-- A Party lobby's Find Game pillars (ui/main_menu/find_game.lua) refuse
 	-- while a player is away, so they follow players dropping and coming back.
 	lobby:on(MPAPI.LobbyEvent.PLAYER_DISCONNECTED, function(player_id)
+		PVP.referee_on_player_disconnected(player_id)
 		if player_id and player_id ~= lobby.player_id then
-			PVP.referee_on_player_disconnected(player_id)
 			disconnected_players[player_id] = true
 			local token = {}
 			pending_disconnect[player_id] = token
