@@ -458,7 +458,8 @@ local function survivor_kept_unaware(dead, blind_key)
 	end
 	local results = PVP.REF.blind_results[survivor_id]
 	local survivor = ref_player(survivor_id)
-	if (results and results[blind_key] ~= nil) or playing_blind(survivor, blind_key) or cannot_lose(survivor, blind_key) then
+	local played = results and results[blind_key] ~= nil
+	if played or playing_blind(survivor, blind_key) or cannot_lose(survivor, blind_key) then
 		return nil
 	end
 	return survivor_id
@@ -543,7 +544,11 @@ local function begin_pending_death(dead)
 		PVP.REF.pending_death = nil
 	end, function(held)
 		pending.held = held and 1 or 0
-		local params = { player_id = pending.player_id, opponent_id = pending.opponent_id, blind_key = pending.blind_key }
+		local params = {
+			player_id = pending.player_id,
+			opponent_id = pending.opponent_id,
+			blind_key = pending.blind_key,
+		}
 		if pending.hidden then
 			send_to(pending.player_id, "pvp_death_pending", params)
 		else
