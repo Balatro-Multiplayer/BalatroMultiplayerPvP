@@ -55,6 +55,7 @@ local function stop_timers()
 	PVP.GAME.timer_started = false
 	PVP.GAME.nemesis_timer_started = false
 	PVP.GAME.timer_threshold_pending = false
+	PVP.GAME.enemy.timer_run_out_reported = false
 end
 
 -- Reconnection state (persists across connections)

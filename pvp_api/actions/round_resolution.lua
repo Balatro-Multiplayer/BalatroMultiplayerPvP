@@ -1,4 +1,5 @@
 local A = PVP._pvp_action_helpers.A
+local self_id = PVP._pvp_action_helpers.self_id
 
 -- Round / match resolution (host-authoritative inputs).
 A("pvp_fail_round", function(_at, from, _params)
@@ -6,6 +7,7 @@ A("pvp_fail_round", function(_at, from, _params)
 end)
 
 A("pvp_fail_timer", function(_at, from, _params)
+	if from ~= self_id() then PVP.GAME.enemy.timer_run_out_reported = true end
 	PVP.referee_on_fail_timer(from)
 end)
 
