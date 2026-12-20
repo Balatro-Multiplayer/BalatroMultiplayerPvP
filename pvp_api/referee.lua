@@ -1944,6 +1944,9 @@ function PVP.referee_on_set_ante(from, params)
 	end
 	local pl = ref_player(from)
 	pl.ante = tonumber(params.ante) or pl.ante
+	-- A blind still reported as being played was entered in the old ante: where the
+	-- player is now is unknown until their next location.
+	if pl.location and pl.location:find("^loc_playing") then pl.location = nil end
 
 	-- Manhunt: the Runner "escapes" by clearing ante 8 (reaching ante 9) without
 	-- ever being caught -- an immediate win, mirroring the ante>8 natural-stop

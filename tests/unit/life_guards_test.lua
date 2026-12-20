@@ -486,3 +486,33 @@ test("a survivor whose location is unknown isn't told until they get past", func
 	PVP.referee_on_blind_result("b", { ante = 3, blind = "Big", beaten = true })
 	host_wins()
 end)
+
+-- The ante goes up when the boss falls, before the shop: the location still names the boss.
+local function boss_beaten_then_opponent_dies(survivor, dead)
+	setup("pair", 2, 1)
+	MPAPI.has_server_referee = function()
+		return false
+	end
+	PVP.LOBBY.config.death_on_round_loss = true
+	PVP.REF.players[survivor].ante = 2
+	PVP.referee_on_location(survivor, { location = "loc_playing-bl_mp_nemesis" })
+	PVP.referee_on_set_ante(survivor, { ante = 3 })
+	PVP.referee_on_blind_result(dead, { ante = 3, blind = "Small", beaten = false })
+	PVP.referee_on_fail_round(dead)
+	assert(PVP.REF.pending_death and PVP.REF.pending_death.hidden, "the death waits, kept from the survivor")
+	equal(last_sent("pvp_win"), nil)
+	PVP.referee_on_location(survivor, { location = "loc_shop-bl_small" })
+	equal(last_sent("pvp_win"), nil)
+	PVP.referee_on_location(survivor, { location = "loc_playing-bl_small" })
+	equal(last_sent("pvp_death_pending", dead, survivor).blind_key, "3:Small")
+	PVP.referee_on_blind_result(survivor, { ante = 3, blind = "Small", beaten = true })
+	equal(last_sent("pvp_win").winner_id, survivor)
+end
+
+test("a survivor cashing out the boss on their last life doesn't win before the next Small Blind", function()
+	boss_beaten_then_opponent_dies("b", "a")
+end)
+
+test("the same with the referee's own player as the survivor", function()
+	boss_beaten_then_opponent_dies("a", "b")
+end)
