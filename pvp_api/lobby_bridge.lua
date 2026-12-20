@@ -434,7 +434,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		-- back too early, so the resend on PLAYER_RECONNECTED misses them. Send it again.
 		-- Not needed once every server has BalatroMultiplayerServer#123, which fixes the cause.
 		if player_id ~= lobby.player_id and not catching_up then
-			PVP.referee_on_player_reconnected(player_id)
+			PVP.referee_resend_match_state(player_id)
 			PVP.AnteTimer.on_opponent_back()
 			PVP.resend_round_score()
 		end

@@ -70,7 +70,7 @@ end
 
 -- The state resend for a player who crashed.
 local resent = {}
-PVP.referee_on_player_reconnected = function(id) resent[#resent + 1] = id end
+PVP.referee_resend_match_state = function(id) resent[#resent + 1] = id end
 lobby.handlers.PLAYER_CATCHING_UP("opp", true)
 check("nothing is resent while they catch up", #resent, 0)
 lobby.handlers.PLAYER_CATCHING_UP("opp", false)
