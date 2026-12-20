@@ -2,10 +2,14 @@
 local function card(id)
 	return { sort_id = id, ability = {} }
 end
-function pseudoseed() return 1 end
+function pseudoseed()
+	return 1
+end
 function pseudorandom_element(t) -- vanilla sorts by sort_id, so hand order doesn't matter
 	local best
-	for _, c in ipairs(t) do best = (not best or c.sort_id < best.sort_id) and c or best end
+	for _, c in ipairs(t) do
+		best = (not best or c.sort_id < best.sort_id) and c or best
+	end
 	return best
 end
 
@@ -22,27 +26,41 @@ local function setup()
 		hand = { cards = { card(3), card(1), card(2) }, highlighted = {} },
 		FUNCS = {},
 	}
-	function G.hand:unhighlight_all() self.highlighted = {} end
-	function G.hand:add_to_highlighted(c) table.insert(self.highlighted, c) end
-	function G.FUNCS.exit_overlay_menu() G.OVERLAY_MENU, G.SETTINGS.paused = nil, false end
+	function G.hand:unhighlight_all()
+		self.highlighted = {}
+	end
+	function G.hand:add_to_highlighted(c)
+		table.insert(self.highlighted, c)
+	end
+	function G.FUNCS.exit_overlay_menu()
+		G.OVERLAY_MENU, G.SETTINGS.paused = nil, false
+	end
 	function G.FUNCS.play_cards_from_highlighted()
 		plays[#plays + 1] = G.hand.highlighted
 		PVP.PvPTimeout.on_hand_played()
 	end
 	PVP = {
 		GAME = { timer_consumed = true, nemesis_timer_started = true },
-		is_pvp_boss = function() return true end,
-		is_layer_active = function() return true end,
+		is_pvp_boss = function()
+			return true
+		end,
+		is_layer_active = function()
+			return true
+		end,
 	}
 	dofile("lib/pvp_timeout.lua")
 end
-local function open_menu() G.OVERLAY_MENU, G.SETTINGS.paused = {}, true end
+local function open_menu()
+	G.OVERLAY_MENU, G.SETTINGS.paused = {}, true
+end
 local function play_own_hand() -- the hand is now playing out
 	G.hand.highlighted = { G.hand.cards[1], G.hand.cards[2] }
 	G.FUNCS.play_cards_from_highlighted()
 	G.STATE, G.GAME.STOP_USE = G.STATES.HAND_PLAYED, 1
 end
-local function hand_done() G.STATE, G.GAME.STOP_USE = G.STATES.SELECTING_HAND, 0 end
+local function hand_done()
+	G.STATE, G.GAME.STOP_USE = G.STATES.SELECTING_HAND, 0
+end
 
 setup()
 G.hand.highlighted = { G.hand.cards[1], G.hand.cards[3] }
@@ -93,7 +111,9 @@ assert(not PVP.GAME.pvp_hand_resolving and #plays == 1, "the hand finishes, no e
 
 -- Outside the PvP timer (an Ante timer in another blind), menus are left alone.
 setup()
-PVP.is_pvp_boss = function() return false end
+PVP.is_pvp_boss = function()
+	return false
+end
 play_own_hand()
 open_menu()
 PVP.PvPTimeout.update()
