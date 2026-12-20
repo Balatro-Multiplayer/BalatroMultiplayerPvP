@@ -655,8 +655,8 @@ end)
 test("results sent while offline reach the referee in order once the connection is back", function()
 	setup("pair")
 	dofile("pvp_api/net.lua")
-	local restarted
-	PVP.ACTIONS = { announce_ante_timer_restart = function(time) restarted = time end }
+	local restarted, as_resend
+	PVP.ACTIONS = { announce_ante_timer_restart = function(time, rejoined) restarted, as_resend = time, rejoined end }
 	lobby.disconnected = true
 	PVP.net_route({ action = "failRound" })
 	PVP.net_route({ action = "newRound" })
@@ -674,6 +674,7 @@ test("results sent while offline reach the referee in order once the connection 
 	end
 	equal(table.concat(keys, " "), "pvp_fail_round pvp_new_round pvp_fail_timer pvp_set_ante")
 	equal(restarted, 70)
+	equal(as_resend, true)
 	PVP.update_unsent_results(2)
 	equal(#sent, 4)
 end)

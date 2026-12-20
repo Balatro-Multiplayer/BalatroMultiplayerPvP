@@ -56,8 +56,9 @@ function PVP.update_unsent_results(dt)
 		if unsent.lobby:action(MPAPI.ActionTypes[result.key]):send("*", result.params) == false then return end
 		table.remove(unsent, 1)
 	end
-	-- The opponent also missed any restart of the Ante timer running on us.
-	if PVP.GAME.nemesis_timer_started then PVP.ACTIONS.announce_ante_timer_restart(PVP.GAME.timer) end
+	-- The opponent also missed any restart of the Ante timer running on us. Sent as a rejoin's
+	-- resend: it gives the time and does not say the timer ran out.
+	if PVP.GAME.nemesis_timer_started then PVP.ACTIONS.announce_ante_timer_restart(PVP.GAME.timer, true) end
 end
 
 local update = Game.update
