@@ -652,6 +652,44 @@ test("outgoing router advertises the protocol and retains the exact committed re
 	equal(PVP.GAME.round_sync.report.score, "1e100")
 end)
 
+test("results sent while offline reach the referee in order once the connection is back", function()
+	setup("pair")
+	dofile("pvp_api/net.lua")
+	local restarted, as_resend
+	PVP.ACTIONS = { announce_ante_timer_restart = function(time, rejoined) restarted, as_resend = time, rejoined end }
+	lobby.disconnected = true
+	PVP.net_route({ action = "failRound" })
+	PVP.net_route({ action = "newRound" })
+	PVP.net_route({ action = "failTimer" })
+	PVP.update_unsent_results(0)
+	equal(#sent, 0)
+	lobby.disconnected = false
+	PVP.net_route({ action = "setAnte", ante = 2 }) -- waits behind the older results
+	equal(#sent, 0)
+	PVP.GAME.nemesis_timer_started, PVP.GAME.timer = true, 70
+	PVP.update_unsent_results(2)
+	local keys = {}
+	for i, message in ipairs(sent) do
+		keys[i] = message.key
+	end
+	equal(table.concat(keys, " "), "pvp_fail_round pvp_new_round pvp_fail_timer pvp_set_ante")
+	equal(restarted, 70)
+	equal(as_resend, true)
+	PVP.update_unsent_results(2)
+	equal(#sent, 4)
+end)
+
+test("results from a previous run are not sent into the next one", function()
+	setup("pair")
+	dofile("pvp_api/net.lua")
+	lobby.disconnected = true
+	PVP.net_route({ action = "failRound" })
+	PVP.GAME = {}
+	lobby.disconnected = false
+	PVP.update_unsent_results(2)
+	equal(#sent, 0)
+end)
+
 test("a ready that outlived its blind does not start the next one under a player still in it", function()
 	setup("pair")
 	local function starts()

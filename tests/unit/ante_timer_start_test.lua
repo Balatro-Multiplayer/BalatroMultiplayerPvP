@@ -73,6 +73,13 @@ handler = setup(true)
 handler({ time = 55, fromNemesis = true })
 check("the opponent's start still arrives", PVP.GAME.nemesis_timer_started, true)
 
+local run_outs = 0
+handler = setup(false)
+PVP.AnteTimer = { on_run_out = function() run_outs = run_outs + 1 end }
+handler({ time = 0, fromNemesis = true })
+handler({ time = 0, fromNemesis = true })
+check("a timer that ran out while this player was away counts once", run_outs, 1)
+
 if failures > 0 then
 	os.exit(1)
 end
