@@ -34,7 +34,7 @@ function create_UIBox_blind_choice(type, run_info)
 		G.GAME.orbital_choices[G.GAME.round_resets.ante] = G.GAME.orbital_choices[G.GAME.round_resets.ante] or {}
 
 		if not G.GAME.orbital_choices[G.GAME.round_resets.ante][type] then
-			-- In a synced run the API picks from the sorted hand list (MPAPI.orbital_hand)
+			-- Use the same hand as vanilla blind selection. A nil result leaves the pick to us.
 			local hand = MPAPI.orbital_hand()
 			if not hand then
 				local _poker_hands = {}
