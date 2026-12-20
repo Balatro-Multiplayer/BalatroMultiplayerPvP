@@ -55,6 +55,7 @@ local function stop_timers()
 	PVP.GAME.timer_started = false
 	PVP.GAME.nemesis_timer_started = false
 	PVP.GAME.timer_threshold_pending = false
+	PVP.PvPTimeout.clear()
 end
 
 -- Reconnection state (persists across connections)
@@ -510,6 +511,7 @@ local function action_win_game()
 	PVP.end_game_jokers_payload = ""
 	PVP.end_game_jokers_received = false
 	PVP.GAME.won = true
+	stop_timers()
 	PVP.STATS.record_match(true)
 	PVP.RLOG.end_run({ result = "win" })
 	PVP.UTILS.log_mem_debug_messages()
@@ -527,6 +529,7 @@ end
 local function action_lose_game()
 	PVP.end_game_jokers_payload = ""
 	PVP.end_game_jokers_received = false
+	stop_timers()
 	PVP.STATS.record_match(false)
 	G.STATE_COMPLETE = false
 	G.STATE = G.STATES.GAME_OVER
@@ -545,6 +548,7 @@ local function action_draw_game()
 	PVP.end_game_jokers_payload = ""
 	PVP.end_game_jokers_received = false
 	PVP.GAME.draw = true
+	stop_timers()
 	G.STATE_COMPLETE = false
 	G.STATE = G.STATES.GAME_OVER
 	PVP.RLOG.end_run({ result = "draw" })
@@ -1102,11 +1106,6 @@ function PVP.ACTIONS.fail_timer()
 	PVP.ACTIONS.blind_result(false, boss_cash_out and "Small" or nil)
 	Client.send({
 		action = "failTimer",
-	})
-end
-function PVP.ACTIONS.fail_pvp_timer()
-	Client.send({
-		action = "failPvPTimer",
 	})
 end
 
