@@ -1,6 +1,7 @@
 -- Run from the repo root: lua5.4 tests/unit/cocktail_test.lua
 -- Load the actual deck with minimal game stubs; exercise selection and apply.
 local function noop() end
+local startup
 PVP = {
 	id = "MultiplayerPvP",
 	config = { cocktail = "000H" },
@@ -19,7 +20,7 @@ G = {
 			set = "Back", order = 4, mod = { id = "Other" }, config = {},
 		},
 	},
-	E_MANAGER = { add_event = noop },
+	E_MANAGER = { add_event = function(_, event) startup = event.func end },
 }
 SMODS = {
 	Back = function(def)
@@ -28,6 +29,7 @@ SMODS = {
 	end,
 	DrawStep = noop,
 	Atlas = noop,
+	save_mod_config = noop,
 }
 Back = { change_to = noop }
 Card = { click = noop, draw = noop, hover = noop, highlight = noop }
@@ -76,3 +78,19 @@ PVP.LOBBY.code = nil
 PVP.config.cocktail = "010H"
 local decks = PVP.get_cocktail_decks(true)
 check("single-player keeps local selection", table.concat(decks, ","), "b_blue")
+
+G.P_CENTERS.b_challenge = { set = "Back", order = 16 }
+PVP.config.cocktail = "201S"
+startup()
+check("a selection saved before the Challenge Deck keeps its decks", PVP.config.cocktail, "2010S")
+PVP.config.cocktail = ""
+startup()
+check("a new selection leaves the Challenge Deck off", PVP.config.cocktail, "1110H")
+check("the default with the Challenge Deck off is not marked edited", PVP.cocktail_check_edited(), false)
+startup()
+check("a current selection is left alone", PVP.config.cocktail, "1110H")
+PVP.pickable_challenges = function() return { { id = "c_test" } } end
+PVP.config.cocktail_challenge = "c_test"
+local rolled = PVP.roll_cocktail_recipe().decks
+table.sort(rolled)
+check("a challenge picked to play is not rolled into a Cocktail", table.concat(rolled, ","), "b_blue,b_mp_test,b_red")

@@ -702,18 +702,25 @@ function Controller:queue_R_cursor_press(x, y)
 	return ret
 end
 
+-- Every deck is in the pool; the Challenge Deck only once the player turns it on.
+local function default_cocktail_cfg()
+	local string = ""
+	for _, key in ipairs(PVP.get_cocktail_decks()) do
+		string = string .. (key == "b_challenge" and "0" or "1")
+	end
+	return string .. "H"
+end
+
 -- kill me
 G.E_MANAGER:add_event(Event({
 	func = function()
 		local decks = PVP.get_cocktail_decks()
 		local cfg = PVP.config
-		if (not cfg.cocktail) or #decks + 1 ~= #cfg.cocktail then
-			local string = ""
-			for i = 1, #decks do
-				string = string .. "1"
-			end
-			string = string .. "H"
-			cfg.cocktail = string
+		if cfg.cocktail and #cfg.cocktail == #decks then
+			-- Saved before the Challenge Deck had a slot: keep the selection and add the slot, off.
+			cfg.cocktail = cfg.cocktail:sub(1, -2) .. "0" .. cfg.cocktail:sub(-1)
+		elseif (not cfg.cocktail) or #decks + 1 ~= #cfg.cocktail then
+			cfg.cocktail = default_cocktail_cfg()
 		end
 		SMODS.save_mod_config(PVP)
 		return true
@@ -759,7 +766,7 @@ function PVP.cocktail_cfg_get()
 		local cfg = PVP.LOBBY.deck.cocktail
 		-- Matchmaking has no custom selection. Use the same default pool on
 		-- every client, not each player's saved single-player preferences.
-		if cfg == "" then return string.rep("1", #PVP.get_cocktail_decks()) .. "H" end
+		if cfg == "" then return default_cocktail_cfg() end
 		return cfg
 	else
 		return PVP.config.cocktail
@@ -768,8 +775,9 @@ end
 
 function PVP.cocktail_check_edited()
 	local str = PVP.cocktail_cfg_get()
+	local decks = PVP.get_cocktail_decks()
 	for i = 1, #str - 1 do
-		if string.sub(str, i, i) ~= "1" then return true end
+		if string.sub(str, i, i) ~= (decks[i] == "b_challenge" and "0" or "1") then return true end
 	end
 	if string.sub(str, #str, #str) ~= "H" then return true end
 	return false
