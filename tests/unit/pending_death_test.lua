@@ -81,8 +81,9 @@ do
 end
 
 do
-	local outcome = decide({}, { present = true, lives = 0 })
-	check("opponent died elsewhere: draw", outcome, PD.Outcome.DRAW)
+	local outcome, winner = decide({}, { present = true, lives = 0 })
+	check("opponent out before reaching the blind: the dead player wins", outcome, PD.Outcome.WIN)
+	check("opponent out before reaching the blind: winner", winner, A)
 end
 
 do

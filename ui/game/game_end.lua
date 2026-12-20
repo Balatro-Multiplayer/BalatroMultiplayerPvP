@@ -201,7 +201,12 @@ function PVP.UI.end_game_body(has_won)
 		for _, line in ipairs({
 			{ "k_pvp_pending_death_result", 0.5 },
 			{ wait_key, 0.4 },
-			{ "k_pvp_pending_death_leave", 0.4 },
+			-- In a 1v1 the dead player leaving loses.
+			{
+				PVP.GAME.pending_death and PVP.GAME.pending_death.opponent_id and "k_pvp_pending_death_leave_loss"
+					or "k_pvp_pending_death_leave",
+				0.4,
+			},
 		}) do
 			side_rows[#side_rows + 1] = PVP.UI.UTILS.create_row({ align = "cm", padding = 0.05 }, {
 				PVP.UI.UTILS.create_text_node(localize(line[1]), { scale = line[2], colour = G.C.UI.TEXT_LIGHT }),

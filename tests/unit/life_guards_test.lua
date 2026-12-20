@@ -328,3 +328,191 @@ test("a 1.0.4 run save (old blocker field, no newer keys) loads with its guard s
 	PVP.referee_on_fail_round("b")
 	equal(lives_of("b"), 3)
 end)
+
+-- A pending death in a 1v1: the survivor isn't told until they enter the blind their
+-- opponent died on or get past it.
+
+local function last_sent(key, player_id, to)
+	for i = #sent, 1, -1 do
+		local about = player_id == nil or sent[i].params.player_id == player_id
+		if sent[i].key == key and about and (to == nil or sent[i].to == to) then return sent[i].params end
+	end
+	return nil
+end
+
+-- Where the host ("b") is in ante 3: playing `slot`, or (playing false) in the shop or
+-- on blind select before it.
+local function host_at(slot, playing)
+	PVP.REF.players.b.ante = 3
+	PVP.referee_on_location("b", {
+		location = (playing and "loc_playing-" or "loc_shop-") .. (slot == "Small" and "bl_small" or "bl_big"),
+	})
+end
+
+-- The guest ("a") loses their only life on ante 3's Big Blind; the host has `lives`.
+local function guest_dies(lives, place)
+	setup("pair", 2, 1)
+	MPAPI.has_server_referee = function()
+		return false
+	end
+	PVP.LOBBY.config.death_on_round_loss = true
+	PVP.REF.players.b.lives = lives
+	if place then place() end
+	PVP.referee_on_blind_result("a", { ante = 3, blind = "Big", beaten = false })
+	PVP.referee_on_fail_round("a")
+end
+
+local function kept_from_host()
+	assert(PVP.REF.pending_death, "the pending death starts")
+	equal(last_sent("pvp_player_lives", "a", "a").lives, 0)
+	equal(last_sent("pvp_player_lives", "a", "b").lives, 1)
+	equal(last_sent("pvp_player_lives", "a", "*"), nil)
+	equal(last_sent("pvp_death_pending", "a", "a").blind_key, "3:Big")
+	equal(last_sent("pvp_death_pending", "a", "b"), nil)
+	equal(last_sent("pvp_death_pending", "a", "*"), nil)
+	equal(last_sent("pvp_win"), nil)
+end
+
+local function host_told()
+	equal(last_sent("pvp_player_lives", "a", "*").lives, 0)
+	assert(last_sent("pvp_death_pending", "a", "*") or last_sent("pvp_death_pending", "a", "b"), "the survivor is told")
+end
+
+local function host_wins()
+	equal(PVP.REF.pending_death, nil)
+	equal(last_sent("pvp_win").winner_id, "b")
+end
+
+test("survivor in that blind on their last life is told and must finish it", function()
+	guest_dies(1, function()
+		host_at("Big", true)
+	end)
+	assert(PVP.REF.pending_death, "the pending death starts")
+	host_told()
+	equal(last_sent("pvp_win"), nil)
+end)
+
+test("shopping before the Small Blind with 3 lives: more lives than blinds left, wins at once", function()
+	guest_dies(3, function()
+		host_at("Small", false)
+	end)
+	host_wins()
+end)
+
+test("playing the Small Blind with 2 lives isn't told; getting past it wins", function()
+	guest_dies(2, function()
+		host_at("Small", true)
+	end)
+	kept_from_host()
+	-- Beat it: now shopping before the Big Blind, 2 lives for 1 blind.
+	host_at("Big", false)
+	host_wins()
+end)
+
+test("playing the Small Blind with 2 lives and failing it: on 1 life, still not told", function()
+	guest_dies(2, function()
+		host_at("Small", true)
+	end)
+	PVP.REF.players.b.lives = 1
+	host_at("Big", false)
+	kept_from_host()
+end)
+
+test("an unaware survivor who enters that blind on their last life is told then", function()
+	guest_dies(1, function()
+		host_at("Big", false)
+	end)
+	host_at("Big", true)
+	assert(PVP.REF.pending_death, "still pending")
+	host_told()
+	equal(last_sent("pvp_win"), nil)
+end)
+
+test("an unaware survivor who skips that blind wins", function()
+	guest_dies(1, function()
+		host_at("Big", false)
+	end)
+	PVP.referee_on_blind_result("b", { ante = 3, blind = "Big", beaten = true })
+	host_wins()
+end)
+
+test("the dead player leaving while the survivor is unaware loses at once", function()
+	guest_dies(1, function()
+		host_at("Big", false)
+	end)
+	equal(PVP.referee_pending_death_on_player_gone("a"), true)
+	host_wins()
+end)
+
+test("a reconnect's lives resend still keeps the death from the survivor", function()
+	guest_dies(1, function()
+		host_at("Big", false)
+	end)
+	sent = {}
+	PVP.referee_on_player_reconnected("b")
+	equal(last_sent("pvp_player_lives", "a", "b").lives, 1)
+	equal(last_sent("pvp_player_lives", "a", "*"), nil)
+end)
+
+test("the host's own lives display keeps the death hidden too", function()
+	guest_dies(1, function()
+		host_at("Big", false)
+	end)
+	dofile("lib/lives_lookup.lua")
+	local shown = { ref_players = PVP.REF.players, pending_death = PVP.REF.pending_death, self_id = "b" }
+	equal(PVP.lives_of("a", shown), 1)
+	host_at("Big", true)
+	equal(PVP.lives_of("a", shown), 0)
+end)
+
+test("the first ante, which clients report as 0, counts as ante 1", function()
+	setup("pair", 2, 1)
+	MPAPI.has_server_referee = function()
+		return false
+	end
+	PVP.LOBBY.config.death_on_round_loss = true
+	PVP.REF.players.b.lives = 2
+	PVP.REF.players.b.ante = 0
+	PVP.referee_on_location("b", { location = "loc_shop-bl_big" })
+	PVP.referee_on_blind_result("a", { ante = 1, blind = "Big", beaten = false })
+	PVP.referee_on_fail_round("a")
+	host_wins()
+end)
+
+test("a survivor whose location is unknown isn't told until they get past", function()
+	guest_dies(3, nil)
+	-- No location: lives can't be weighed against blinds left, so it waits.
+	kept_from_host()
+	PVP.referee_on_blind_result("b", { ante = 3, blind = "Big", beaten = true })
+	host_wins()
+end)
+
+-- The ante goes up when the boss falls, before the shop: the location still names the boss.
+local function boss_beaten_then_opponent_dies(survivor, dead)
+	setup("pair", 2, 1)
+	MPAPI.has_server_referee = function()
+		return false
+	end
+	PVP.LOBBY.config.death_on_round_loss = true
+	PVP.REF.players[survivor].ante = 2
+	PVP.referee_on_location(survivor, { location = "loc_playing-bl_mp_nemesis" })
+	PVP.referee_on_set_ante(survivor, { ante = 3 })
+	PVP.referee_on_blind_result(dead, { ante = 3, blind = "Small", beaten = false })
+	PVP.referee_on_fail_round(dead)
+	assert(PVP.REF.pending_death and PVP.REF.pending_death.hidden, "the death waits, kept from the survivor")
+	equal(last_sent("pvp_win"), nil)
+	PVP.referee_on_location(survivor, { location = "loc_shop-bl_small" })
+	equal(last_sent("pvp_win"), nil)
+	PVP.referee_on_location(survivor, { location = "loc_playing-bl_small" })
+	equal(last_sent("pvp_death_pending", dead, survivor).blind_key, "3:Small")
+	PVP.referee_on_blind_result(survivor, { ante = 3, blind = "Small", beaten = true })
+	equal(last_sent("pvp_win").winner_id, survivor)
+end
+
+test("a survivor cashing out the boss on their last life doesn't win before the next Small Blind", function()
+	boss_beaten_then_opponent_dies("b", "a")
+end)
+
+test("the same with the referee's own player as the survivor", function()
+	boss_beaten_then_opponent_dies("a", "b")
+end)

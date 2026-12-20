@@ -94,6 +94,8 @@ function PVP.refresh_target_lives()
 	end
 	PVP.GAME.enemy.lives = PVP.lives_of(target, {
 		ref_players = PVP.REF and PVP.REF.players,
+		pending_death = PVP.REF and PVP.REF.pending_death,
+		self_id = PVP.self_player_id(),
 		cache = PVP._player_lives_cache,
 		starting_lives = PVP.LOBBY.config.starting_lives,
 	})
@@ -499,6 +501,7 @@ PVP.setup_lobby_mirror = function(lobby)
 	-- A Party lobby's Find Game pillars (ui/main_menu/find_game.lua) refuse
 	-- while a player is away, so they follow players dropping and coming back.
 	lobby:on(MPAPI.LobbyEvent.PLAYER_DISCONNECTED, function(player_id)
+		PVP.referee_on_player_disconnected(player_id)
 		if player_id and player_id ~= lobby.player_id then
 			disconnected_players[player_id] = true
 			local token = {}

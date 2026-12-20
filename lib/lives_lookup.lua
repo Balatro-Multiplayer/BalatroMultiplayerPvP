@@ -3,6 +3,11 @@
 -- the cache of pvp_player_lives deltas that reached this client, then the
 -- lobby's starting lives.
 function PVP.lives_of(player_id, sources)
+	local pending = sources.pending_death
+	if pending and pending.hidden and pending.player_id == player_id and pending.opponent_id == sources.self_id then
+		-- A death kept from this client (the host): their opponent still shows the last life.
+		return 1
+	end
 	local ref_player = sources.ref_players and sources.ref_players[player_id]
 	if ref_player and ref_player.lives then
 		return ref_player.lives

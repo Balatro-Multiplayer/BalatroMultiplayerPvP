@@ -76,6 +76,7 @@ end
 local function lives_row(player_data)
 	local lives = PVP.lives_of(player_data.id, {
 		ref_players = PVP.REF and PVP.REF.players,
+		pending_death = PVP.REF and PVP.REF.pending_death,
 		self_id = PVP.self_player_id(),
 		own_lives = PVP.GAME and PVP.GAME.lives,
 		cache = PVP._player_lives_cache,
