@@ -46,12 +46,14 @@ local function setup(lives, forgiveness)
 end
 
 setup(3)
+PVP.GAME.timer_resent = true
 PVP.AnteTimer.on_run_out()
 check("run-out costs a life", failed, 1)
 check("timer restarts at the base time", PVP.GAME.timer, 150)
 check("restarted timer can tick again", PVP.GAME.timer_consumed, false)
 check("timered side stays timered", PVP.GAME.nemesis_timer_started, true)
 check("opponent is told the restart", announced[1], 150)
+check("a run-out leaves no resend to wait for", PVP.GAME.timer_resent, false)
 
 setup(1)
 PVP.AnteTimer.on_run_out()

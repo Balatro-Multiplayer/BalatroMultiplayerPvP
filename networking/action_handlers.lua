@@ -763,9 +763,11 @@ local function action_start_ante_timer(p)
 	-- One Ante timer per opponent: a second start while it runs would reset it.
 	if p.fromNemesis ~= false and PVP.GAME.nemesis_timer_started then
 		-- The opponent sends its timer again when this player has caught up after a rejoin: the
-		-- copy sent at the reconnect waited out the catch-up, so its time is old.
-		local time = p.rejoined and not PVP.timer_is_local() and tonumber(p.time)
+		-- copy sent at the reconnect waited out the catch-up, so its time is old. A player whose
+		-- timer kept running, or already ran out, has the right time.
+		local time = p.rejoined and PVP.GAME.timer_resent and not PVP.timer_is_local() and tonumber(p.time)
 		if time then
+			PVP.GAME.timer_resent = false
 			PVP.GAME.timer = time
 			if time == 0 then PVP.AnteTimer.on_run_out() end
 		end
@@ -804,6 +806,7 @@ local function action_start_ante_timer(p)
 		if time then PVP.GAME.timer = time end
 	end
 	if from_nemesis then
+		PVP.GAME.timer_resent = p.rejoined
 		PVP.GAME.nemesis_timer_started = true
 	else
 		PVP.GAME.timer_started = true
