@@ -142,6 +142,7 @@ local function offline_run_out(opponent_lives, changes)
 			}
 		end,
 	}
+	PVP.GAME.enemy.timer_run_out_reported = changes.reported
 	if changes.restarted then PVP.AnteTimer.receive_restart(150) end
 	PVP.AnteTimer.settle_offline_run_out()
 	return settled
@@ -151,6 +152,8 @@ check("offline with lives left: the disconnect timer decides", offline_run_out(2
 check("online: the player reports their own run-out", offline_run_out(1, { online = true }), nil)
 check("offline run-out still forgiven", offline_run_out(1, { forgiveness = 1 }), nil)
 check("offline, forgiveness used up", offline_run_out(1, { forgiveness = 1, restarted = true }), "opponent")
+check("dropped after reporting the run-out: not charged again", offline_run_out(1, { reported = true }), nil)
+check("restarted since: the next run-out is settled", offline_run_out(1, { reported = true, restarted = true }), "opponent")
 
 if failures > 0 then
 	os.exit(1)
