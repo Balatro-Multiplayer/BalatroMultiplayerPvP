@@ -1516,6 +1516,8 @@ return {
 			k_pvp_set_pvp_countdown_seconds_desc = "Countdown before a PvP\nblind starts.",
 			k_pvp_set_trap_cards = "Trap Cards",
 			k_pvp_set_trap_cards_desc = "Trap booster packs can\nappear in the shop.",
+			k_pvp_set_more_negatives = "More Negatives",
+			k_pvp_set_more_negatives_desc = "Jokers are 3x as likely\nto appear Negative.",
 			k_pvp_set_smallerworld = "Smallerworld",
 			k_pvp_set_smallerworld_desc = "Smallworld bans applied twice.",
 			k_pvp_pick_role = "Role",

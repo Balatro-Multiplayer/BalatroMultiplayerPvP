@@ -251,12 +251,13 @@ local function mirror_metadata(lobby, pending_writes)
 	-- A ruleset's default_modifiers (Experimental's pvp_timer + pressure_timer) are
 	-- layers on top of it for the whole lobby. Every client derives them from the
 	-- mirrored ruleset, so they follow a Lobby Options ruleset change and agree
-	-- without a metadata field of their own. The only other modifier is Trap
-	-- cards: the private lobby host's switch here, the Casual vote below.
+	-- without a metadata field of their own. Private mutators follow the host's
+	-- switches here; Casual uses the vote below.
 	if PVP.LOBBY.config.ruleset then
 		MPAPI.apply_default_modifiers(PVP.LOBBY.config.ruleset)
-		if kind == PVP.LobbyAccess.PRIVATE and PVP.LOBBY.config.trap_cards then
-			MPAPI.add_modifier("traps")
+		if kind == PVP.LobbyAccess.PRIVATE then
+			if PVP.LOBBY.config.trap_cards then MPAPI.add_modifier("traps") end
+			if PVP.LOBBY.config.more_negatives then MPAPI.add_modifier("more_negatives") end
 		end
 		PVP.LOBBY.config.modifier_layers = MPAPI.modifiers_serialize()
 	end

@@ -58,6 +58,18 @@ local function reset(key)
 end
 
 PVP._pvp_kind, PVP._pvp_gamemode = "private", "pvp_nemesis"
+fresh()
+F.mp_pvp_opt_tile({ config = { ref_table = { key = "more_negatives" } } })
+assert(metadata.more_negatives == true)
+fresh()
+lobby.is_host = false
+PVP.mirror_lobby_metadata(lobby)
+assert(MPAPI.has_modifier("more_negatives"))
+lobby.is_host = true
+reset("more_negatives")
+PVP.mirror_lobby_metadata(lobby)
+assert(not MPAPI.has_modifier("more_negatives"))
+
 -- A completed Almanac match leaves its drafted back in the lobby. Switching
 -- rulesets must clear it even for a guest whose Different Decks pick is local.
 fresh()

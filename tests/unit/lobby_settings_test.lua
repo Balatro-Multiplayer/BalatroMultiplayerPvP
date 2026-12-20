@@ -50,8 +50,9 @@ for _, s in ipairs(PVP.LOBBY_SETTINGS) do
 	check("default is a value: " .. s.key, PVP.lobby_setting_accepts(s, s.default), true)
 end
 
--- The verified baseline is the one the lobby used before the schema.
-local OLD = {
+-- The verified baseline is independent of the recommended settings.
+local expected = {
+	more_negatives = false,
 	ruleset = "ruleset_mp_expanded", starting_lives = 4, pvp_start_round = 2, gold_on_life_loss = true,
 	no_gold_on_round_loss = false, death_on_round_loss = true, the_order = true, normal_bosses = false,
 	preview_disabled = false, smallerworld = false, trap_cards = false, timer = true, timer_base_seconds = 150,
@@ -61,9 +62,9 @@ local OLD = {
 local count = 0
 for k, v in pairs(PVP.VERIFIED_DEFAULTS) do
 	count = count + 1
-	check("verified default " .. k, v, OLD[k])
+	check("verified default " .. k, v, expected[k])
 end
-check("verified default count", count, 19)
+check("verified default count", count, 20)
 
 -- Metadata keys cover the old hand-kept list.
 local keys = {}
