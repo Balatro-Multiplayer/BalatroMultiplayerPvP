@@ -371,8 +371,6 @@ function Game:update(dt)
 		if not PVP.GAME.nemesis_timer_started then return end
         if G.GAME.current_round.hands_left <= 0 then return end
 		if G.STATE == G.STATES.NEW_ROUND or G.STATE == G.STATES.ROUND_EVAL then return end
-		-- Not while the player's own hand plays out, even with a menu open (lib/pvp_timeout.lua).
-		if PVP.GAME.pvp_hand_resolving then return end
 		should_check_animations = true
 	elseif is_pressure_timer then
         -- Pressure timer: tick from the start of a game, stop when reached pvp (unless timered) or animations, not in pvp blind
@@ -398,8 +396,11 @@ function Game:update(dt)
 		local interactive = not ((G.CONTROLLER.locked and not G.CONTROLLER.locks.frame) or (G.GAME.STOP_USE or 0) > 0)
 		local menu_or_paused = G.SETTINGS.paused or G.OVERLAY_MENU
 
+		-- The player's own PvP hand counts as animation, even with a menu open (lib/pvp_timeout.lua).
+		local own_pvp_hand = is_pvp_timer and PVP.GAME.pvp_hand_resolving
+
 		-- Consume animations time from budget
-		if not (interactive or menu_or_paused) then
+		if own_pvp_hand or not (interactive or menu_or_paused) then
 			PVP.TIMER_ANIMATION_BUDGET = math.max(
 				0,
 				PVP.TIMER_ANIMATION_BUDGET - timer_dt * (animation_budget_restore_rate + animation_budget_decay_rate)

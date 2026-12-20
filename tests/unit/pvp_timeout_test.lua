@@ -119,4 +119,12 @@ open_menu()
 PVP.PvPTimeout.update()
 assert(G.SETTINGS.paused, "only the PvP timer closes menus")
 
+-- The match ends mid-hand: its handlers clear the state, so the end screen stays open.
+setup()
+play_own_hand()
+PVP.PvPTimeout.clear()
+open_menu()
+PVP.PvPTimeout.update()
+assert(G.SETTINGS.paused, "the end screen is left alone")
+
 print("pvp_timeout_test: ok")

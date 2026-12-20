@@ -511,6 +511,7 @@ local function action_win_game()
 	PVP.end_game_jokers_payload = ""
 	PVP.end_game_jokers_received = false
 	PVP.GAME.won = true
+	stop_timers()
 	PVP.STATS.record_match(true)
 	PVP.RLOG.end_run({ result = "win" })
 	PVP.UTILS.log_mem_debug_messages()
@@ -528,6 +529,7 @@ end
 local function action_lose_game()
 	PVP.end_game_jokers_payload = ""
 	PVP.end_game_jokers_received = false
+	stop_timers()
 	PVP.STATS.record_match(false)
 	G.STATE_COMPLETE = false
 	G.STATE = G.STATES.GAME_OVER
@@ -546,6 +548,7 @@ local function action_draw_game()
 	PVP.end_game_jokers_payload = ""
 	PVP.end_game_jokers_received = false
 	PVP.GAME.draw = true
+	stop_timers()
 	G.STATE_COMPLETE = false
 	G.STATE = G.STATES.GAME_OVER
 	PVP.RLOG.end_run({ result = "draw" })
