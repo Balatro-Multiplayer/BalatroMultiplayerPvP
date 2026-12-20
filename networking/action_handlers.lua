@@ -811,6 +811,9 @@ local function action_pause_ante_timer(p)
 	local time = p.time
 	local from_nemesis = p.fromNemesis
 	if from_nemesis == nil then from_nemesis = true end
+	-- The opponent's pause, pressed as this player readied, can arrive after the PvP
+	-- started (its timers already reset): its time would replace the PvP timer. Drop it.
+	if from_nemesis and PVP.GAME.pvp_countdown_in_progress then return end
 
 	-- Default timer is server-synced; pressure/no-anim/pvp timers run locally.
 	if not PVP.timer_is_local() then
