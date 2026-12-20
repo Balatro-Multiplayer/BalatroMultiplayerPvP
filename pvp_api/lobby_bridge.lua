@@ -503,8 +503,8 @@ PVP.setup_lobby_mirror = function(lobby)
 		refresh()
 	end)
 
-	-- In a run the timer box shows who is away (ui/game/timer.lua); the overlay is for the
-	-- places without one.
+	-- In a run the timer box shows this player or their opponent being away (ui/game/timer.lua);
+	-- the overlay is for anyone else, and for the places without the box.
 	local function start_disconnect(player_id, message)
 		disconnected_players[player_id] = love.timer.getTime() + (lobby.grace_seconds or DEFAULT_SEAT_SECONDS)
 		local token = {}
@@ -520,7 +520,8 @@ PVP.setup_lobby_mirror = function(lobby)
 				pending_disconnect[player_id] = nil
 				-- Left or replaced meanwhile: a popup now would show over the menu.
 				if lobby._leaving or MPAPI.get_current_lobby() ~= lobby then return true end
-				if G.STAGE == G.STAGES.RUN and PVP.LOBBY.config.timer then return true end
+				local in_timer_box = player_id == lobby.player_id or player_id == PVP.current_target_id()
+				if G.STAGE == G.STAGES.RUN and PVP.LOBBY.config.timer and in_timer_box then return true end
 				PVP.UI.UTILS.overlay_message(message)
 				shown_disconnect[player_id] = G.OVERLAY_MENU
 				return true
