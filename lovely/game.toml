@@ -129,7 +129,7 @@ times = 1
 target = "functions/common_events.lua"
 pattern = '''G.GAME.dollars = G.GAME.dollars + mod'''
 position = 'after'
-payload = '''if PVP.LOBBY.code and to_big(mod) < to_big(0) then
+payload = '''if (PVP.LOBBY.code or PVP.SP.playback_gamemode) and to_big(mod) < to_big(0) then
   PVP.GAME.spent_total = to_big(PVP.GAME.spent_total) + (to_big(mod) * to_big(-1))
 end'''
 match_indent = true

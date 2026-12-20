@@ -761,7 +761,18 @@ local function action_start_ante_timer(p)
 	if not p.isPvP and p.fromNemesis ~= false and in_pvp then return end
 
 	-- One Ante timer per opponent: a second start while it runs would reset it.
-	if p.fromNemesis ~= false and PVP.GAME.nemesis_timer_started then return end
+	if p.fromNemesis ~= false and PVP.GAME.nemesis_timer_started then
+		-- The opponent sends its timer again when this player has caught up after a rejoin: the
+		-- copy sent at the reconnect waited out the catch-up, so its time is old. A player whose
+		-- timer kept running, or already ran out, has the right time.
+		local time = p.rejoined and PVP.GAME.timer_resent and not PVP.timer_is_local() and tonumber(p.time)
+		if time then
+			PVP.GAME.timer_resent = false
+			PVP.GAME.timer = time
+			if time == 0 then PVP.AnteTimer.on_run_out() end
+		end
+		return
+	end
 	-- The same holds on the waiting side: its own timer already runs.
 	if p.fromNemesis == false and PVP.GAME.timer_started then return end
 
@@ -795,6 +806,7 @@ local function action_start_ante_timer(p)
 		if time then PVP.GAME.timer = time end
 	end
 	if from_nemesis then
+		PVP.GAME.timer_resent = p.rejoined
 		PVP.GAME.nemesis_timer_started = true
 		-- It ran out while this player's game was closed.
 		if time == 0 and not PVP.timer_is_local() then PVP.AnteTimer.on_run_out() end
@@ -1061,12 +1073,13 @@ function PVP.ACTIONS.request_nemesis_stats()
 	})
 end
 
-function PVP.ACTIONS.announce_ante_timer(time)
+function PVP.ACTIONS.announce_ante_timer(time, rejoined)
 	local is_pvp = PVP.is_pvp_boss() and PVP.is_layer_active("pvp_timer")
 	Client.send({
 		action = "startAnteTimer",
 		time = time,
 		isPvP = is_pvp or nil,
+		rejoined = rejoined or nil,
 	})
 end
 

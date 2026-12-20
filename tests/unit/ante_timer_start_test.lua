@@ -69,6 +69,43 @@ PVP.ACTIONS.start_ante_timer()
 check("first own start broadcasts", #sent, 1)
 check("first own start sets the flag", PVP.GAME.timer_started, true)
 
+-- A player who rejoined gets the opponent's timer twice: at the reconnect, which waits out the
+-- catch-up, and again once caught up. The second copy has the right time.
+local run_outs
+local function timered(time)
+	handler = setup(false)
+	run_outs = 0
+	PVP.AnteTimer = {
+		on_run_out = function()
+			run_outs = run_outs + 1
+			PVP.GAME.timer_resent = false
+		end,
+	}
+	handler({ time = time, fromNemesis = true, rejoined = true })
+	return handler
+end
+timered(120)({ time = 95, fromNemesis = true, rejoined = true })
+check("a resend after the catch-up corrects the time", PVP.GAME.timer, 95)
+check("a corrected timer still running costs nothing", run_outs, 0)
+timered(120)({ time = 95, fromNemesis = true })
+check("a second start that is no resend leaves the timer alone", PVP.GAME.timer, 120)
+timered(30)({ time = 0, fromNemesis = true, rejoined = true })
+check("a timer that ran out during the catch-up runs out", run_outs, 1)
+timered(0)({ time = 0, fromNemesis = true, rejoined = true })
+check("a timer that was out at the reconnect runs out once", run_outs, 1)
+timered(30)
+PVP.AnteTimer.on_run_out()
+handler({ time = 0, fromNemesis = true, rejoined = true })
+check("a resend after the timer ran out here costs nothing more", run_outs, 1)
+timered(30)
+handler({ time = 95, fromNemesis = true, rejoined = true })
+handler({ time = 0, fromNemesis = true, rejoined = true })
+check("only the first resend is taken", run_outs, 0)
+handler = setup(false)
+handler({ time = 120, fromNemesis = true })
+handler({ time = 0, fromNemesis = true, rejoined = true })
+check("a player whose game kept running ignores a resend", PVP.GAME.timer, 120)
+
 handler = setup(true)
 handler({ time = 55, fromNemesis = true })
 check("the opponent's start still arrives", PVP.GAME.nemesis_timer_started, true)

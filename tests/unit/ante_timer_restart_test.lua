@@ -36,8 +36,9 @@ local function setup(lives, forgiveness)
 				table.insert(announced, time)
 				announced.rejoined = rejoined
 			end,
-			announce_ante_timer = function(time)
+			announce_ante_timer = function(time, rejoined)
 				announced.start = time
+				announced.start_rejoined = rejoined
 			end,
 		},
 	}
@@ -45,12 +46,14 @@ local function setup(lives, forgiveness)
 end
 
 setup(3)
+PVP.GAME.timer_resent = true
 PVP.AnteTimer.on_run_out()
 check("run-out costs a life", failed, 1)
 check("timer restarts at the base time", PVP.GAME.timer, 150)
 check("restarted timer can tick again", PVP.GAME.timer_consumed, false)
 check("timered side stays timered", PVP.GAME.nemesis_timer_started, true)
 check("opponent is told the restart", announced[1], 150)
+check("a run-out leaves no resend to wait for", PVP.GAME.timer_resent, false)
 
 setup(1)
 PVP.AnteTimer.on_run_out()
@@ -93,6 +96,7 @@ PVP.GAME.timer_started = true
 PVP.GAME.timer = 88
 PVP.AnteTimer.on_opponent_back()
 check("waiting side resends its start", announced.start, 88)
+check("waiting side marks the resend as rejoined", announced.start_rejoined, true)
 
 setup(2)
 PVP.GAME.nemesis_timer_started = false
