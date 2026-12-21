@@ -157,6 +157,7 @@ PVP.LOBBY_SETTINGS = {
 	{ key = "pvp_countdown_seconds", cat = "clock", values = { 0, 3, 5, 10 }, suffix = "s", default = 3 },
 
 	{ key = "trap_cards", cat = "mutators", default = false, art = "!" },
+	{ key = "bingbong", cat = "mutators", default = false, art = "B" },
 	{
 		key = "smallerworld",
 		cat = "mutators",
