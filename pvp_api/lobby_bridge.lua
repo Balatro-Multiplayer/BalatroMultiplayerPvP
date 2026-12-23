@@ -187,6 +187,17 @@ end
 -- Seconds an opponent must stay away before the "disconnected" overlay shows.
 PVP.DISCONNECT_GRACE = 5
 
+local DEFAULT_SEAT_SECONDS = 120
+
+-- Seconds before the server gives up the seat of the offline player who matters here (this
+-- player, else their opponent). nil when neither is away.
+function PVP.disconnect_seconds_left()
+	local lobby = MPAPI.get_current_lobby()
+	local deadlines = lobby and PVP._disconnect_deadlines or {}
+	local deadline = lobby and (deadlines[lobby.player_id] or deadlines[PVP.current_target_id()])
+	return deadline and math.max(0, math.ceil(deadline - love.timer.getTime()))
+end
+
 local function departed_player_name(lobby, player_id)
 	local names = known_names[lobby]
 	local name = (names and names[player_id]) or player_name(lobby, player_id)
@@ -325,8 +336,10 @@ PVP.mirror_players = mirror_players
 
 PVP.setup_lobby_mirror = function(lobby)
 	-- Kept per lobby: a later PLAYER_LEFT after a socket drop means the
-	-- disconnect grace period expired, rather than a voluntary leave.
+	-- disconnect grace period expired, rather than a voluntary leave. Each value is when the
+	-- server gives up that player's seat.
 	local disconnected_players = {}
+	PVP._disconnect_deadlines = disconnected_players
 	-- A dropped opponent only gets the overlay once they stay away for
 	-- PVP.DISCONNECT_GRACE seconds, so a socket blip that reconnects shows nothing.
 	-- pending_disconnect[id] is the token of the timer still waiting on that player;
@@ -491,6 +504,40 @@ PVP.setup_lobby_mirror = function(lobby)
 		refresh()
 	end)
 
+	-- In a run the timer box shows this player or their opponent being away (ui/game/timer.lua);
+	-- the overlay is for anyone else, and for the places without the box.
+	local function start_disconnect(player_id, message)
+		disconnected_players[player_id] = love.timer.getTime() + (lobby.grace_seconds or DEFAULT_SEAT_SECONDS)
+		local token = {}
+		pending_disconnect[player_id] = token
+		G.E_MANAGER:add_event(Event({
+			trigger = "after",
+			delay = PVP.DISCONNECT_GRACE,
+			timer = "REAL",
+			blocking = false,
+			blockable = false,
+			func = function()
+				if pending_disconnect[player_id] ~= token then return true end
+				pending_disconnect[player_id] = nil
+				-- Left or replaced meanwhile: a popup now would show over the menu.
+				if lobby._leaving or MPAPI.get_current_lobby() ~= lobby then return true end
+				local in_timer_box = player_id == lobby.player_id or player_id == PVP.current_target_id()
+				if
+					G.STAGE == G.STAGES.RUN
+					and PVP.LOBBY.config.timer
+					and in_timer_box
+					and G.HUD
+					and G.HUD:get_UIE_by_ID("timer_UI_count")
+				then
+					return true
+				end
+				PVP.UI.UTILS.overlay_message(message)
+				shown_disconnect[player_id] = G.OVERLAY_MENU
+				return true
+			end,
+		}))
+	end
+
 	-- Phase 9: reconnect tail-replay. PLAYER_RECONNECTED fires to every lobby
 	-- member (including the reconnecting player's own client, once it
 	-- rejoins the match) -- only act when the reconnecting
@@ -500,29 +547,22 @@ PVP.setup_lobby_mirror = function(lobby)
 	-- while a player is away, so they follow players dropping and coming back.
 	lobby:on(MPAPI.LobbyEvent.PLAYER_DISCONNECTED, function(player_id)
 		if player_id and player_id ~= lobby.player_id then
-			disconnected_players[player_id] = true
-			local token = {}
-			pending_disconnect[player_id] = token
-			G.E_MANAGER:add_event(Event({
-				trigger = "after",
-				delay = PVP.DISCONNECT_GRACE,
-				timer = "REAL",
-				blocking = false,
-				blockable = false,
-				func = function()
-					if pending_disconnect[player_id] ~= token then return true end
-					pending_disconnect[player_id] = nil
-					-- Left or replaced meanwhile: a popup now would show over the menu.
-					if lobby._leaving or MPAPI.get_current_lobby() ~= lobby then return true end
-					local departed_name = departed_player_name(lobby, player_id)
-					PVP.UI.UTILS.overlay_message(departed_name .. " disconnected.\nWaiting for reconnection...")
-					shown_disconnect[player_id] = G.OVERLAY_MENU
-					return true
-				end,
-			}))
+			local departed_name = departed_player_name(lobby, player_id)
+			start_disconnect(player_id, departed_name .. " disconnected.\nWaiting for reconnection...")
 		end
 		refresh()
 	end)
+
+	-- An older API has neither event.
+	if MPAPI.LobbyEvent.CONNECTION_DROPPED then
+		lobby:on(MPAPI.LobbyEvent.CONNECTION_DROPPED, function()
+			start_disconnect(lobby.player_id, "Connection lost.\nReconnecting...")
+		end)
+		lobby:on(MPAPI.LobbyEvent.CONNECTION_RESTORED, function()
+			disconnected_players[lobby.player_id] = nil
+			cancel_disconnect_notice(lobby.player_id)
+		end)
+	end
 
 	lobby:on(MPAPI.LobbyEvent.PLAYER_RECONNECTED, function(player_id)
 		disconnected_players[player_id] = nil

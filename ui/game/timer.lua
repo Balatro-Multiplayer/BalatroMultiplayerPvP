@@ -30,6 +30,14 @@ function G.FUNCS.mp_timer_button(e)
 	end
 end
 
+-- While a player is offline the label counts the seconds they have left to reconnect.
+local timer_label = setmetatable({}, {
+	__index = function()
+		local seconds_left = PVP.disconnect_seconds_left()
+		return seconds_left and localize("k_timer_offline") .. " " .. seconds_left or localize("k_timer")
+	end,
+})
+
 function PVP.UI.timer_hud()
 	if PVP.LOBBY.config.timer then
 		return {
@@ -51,7 +59,8 @@ function PVP.UI.timer_hud()
 						{
 							n = G.UIT.T,
 							config = {
-								text = localize("k_timer"),
+								ref_table = timer_label,
+								ref_value = "text",
 								minh = 0.33,
 								scale = 0.34,
 								colour = G.C.UI.TEXT_LIGHT,
@@ -291,6 +300,7 @@ end
 function G.FUNCS.set_timer_box(e)
 	if PVP.LOBBY.config.timer then
 		update_timer_tooltip(e)
+		e.parent.children[1].children[1].config.colour = PVP.disconnect_seconds_left() and G.C.RED or G.C.UI.TEXT_LIGHT
 		if PVP.GAME.timer_started or PVP.GAME.nemesis_timer_started then
 			e.config.colour = G.C.DYN_UI.BOSS_DARK
 			-- Pulse because why not
