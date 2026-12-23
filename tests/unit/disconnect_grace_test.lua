@@ -101,6 +101,12 @@ PVP.current_target_id = function()
 	return "opp"
 end
 G.STAGE, PVP.LOBBY.config.timer, lobby.grace_seconds = G.STAGES.RUN, true, 90
+local timer_box = {}
+G.HUD = {
+	get_UIE_by_ID = function(_, id)
+		if id == "timer_UI_count" then return timer_box end
+	end,
+}
 lobby.handlers.PLAYER_DISCONNECTED("opp")
 now = 30
 run_events()
@@ -111,5 +117,17 @@ check("this player's own disconnect comes first", PVP.disconnect_seconds_left(),
 lobby.handlers.CONNECTION_RESTORED()
 lobby.handlers.PLAYER_RECONNECTED("opp")
 check("everyone back: no disconnect timer", PVP.disconnect_seconds_left(), nil)
+
+timer_box = nil
+lobby.handlers.PLAYER_DISCONNECTED("opp")
+run_events()
+check("a HUD without a timer box falls back to the overlay", #overlays, 3)
+lobby.handlers.PLAYER_RECONNECTED("opp")
+
+G.HUD = nil
+lobby.handlers.CONNECTION_DROPPED()
+run_events()
+check("a missing HUD falls back to the overlay for our own drop", #overlays, 4)
+lobby.handlers.CONNECTION_RESTORED()
 
 if failures > 0 then os.exit(1) end

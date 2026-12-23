@@ -521,7 +521,15 @@ PVP.setup_lobby_mirror = function(lobby)
 				-- Left or replaced meanwhile: a popup now would show over the menu.
 				if lobby._leaving or MPAPI.get_current_lobby() ~= lobby then return true end
 				local in_timer_box = player_id == lobby.player_id or player_id == PVP.current_target_id()
-				if G.STAGE == G.STAGES.RUN and PVP.LOBBY.config.timer and in_timer_box then return true end
+				if
+					G.STAGE == G.STAGES.RUN
+					and PVP.LOBBY.config.timer
+					and in_timer_box
+					and G.HUD
+					and G.HUD:get_UIE_by_ID("timer_UI_count")
+				then
+					return true
+				end
 				PVP.UI.UTILS.overlay_message(message)
 				shown_disconnect[player_id] = G.OVERLAY_MENU
 				return true
