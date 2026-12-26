@@ -1,0 +1,141 @@
+-- MPAPI_DIR=/path/to/BalatroMultiplayerAPI luajit tests/unit/play_navigation_test.lua
+-- Exercise the menu definitions and callbacks without a renderer or a server.
+local api = (os.getenv("MPAPI_DIR") or "../BalatroMultiplayerAPI") .. "/"
+local connected, clipboard, overlay, page, intent, joined, created
+local function noop() end
+Game = {}
+G = {
+	FUNCS = {},
+	C = { UI = {} },
+	UIT = { ROOT = "root", R = "row", C = "column", T = "text" },
+}
+PVP = { UI = {}, LOBBY = { config = {} }, setup_lobby_mirror = noop }
+MPAPI = {
+	is_connected = function() return connected end,
+	set_logo_offset = noop,
+	Party = { KIND = "party" },
+	GameModes = {},
+	GameMode = noop,
+	on_winner_declared = noop,
+	LobbyEvent = { CONNECTED = "connected" },
+	matchmaking = { guard_queued = function() return false end },
+	pages = { show = function(key, params)
+		page, intent = key, params and params.intent
+	end },
+	create_lobby = function()
+		created = true
+		return { on = noop }
+	end,
+	join_lobby = function(_, code)
+		joined = code
+		return {}
+	end,
+}
+love = { system = { getClipboardText = function() return clipboard end } }
+local strings = dofile("localization/en-us.lua").misc
+local shared = dofile(api .. "localization/en-us.lua").misc.dictionary
+function localize(key)
+	if type(key) == "table" then
+		return (assert(strings.v_dictionary[key.key], key.key):gsub("#1#", key.vars[1]))
+	end
+	return assert(strings.dictionary[key] or shared[key], key)
+end
+
+function UIBox_button(args)
+	return { nodes = { { config = args } } }
+end
+function create_text_input(args)
+	return { config = args }
+end
+function create_UIBox_generic_options(args)
+	return { nodes = args.contents, back = args.back_func or "exit_overlay_menu" }
+end
+G.FUNCS.overlay_menu = function(args) overlay = args.definition end
+G.FUNCS.exit_overlay_menu = function() overlay = nil end
+
+dofile(api .. "lib/util.lua")
+dofile(api .. "lib/ui.lua")
+dofile(api .. "api/ui_element.lua")
+dofile("lib/lobby_settings.lua")
+dofile("rulesets/_rulesets.lua")
+dofile("pvp_api/gamemodes.lua")
+dofile("pvp_api/flow.lua")
+dofile("pvp_api/queue.lua")
+dofile("ui/node_builders.lua")
+dofile("ui/pvp_main_menu.lua")
+
+local function control(id)
+	local found
+	MPAPI.walk_nodes(overlay or PVP.build_pre_lobby_ui(), function(_, config)
+		if config.id == id or config.button == id then found = config end
+	end)
+	return assert(found, id)
+end
+local function press(id)
+	local config = control(id)
+	G.FUNCS[config.button]({ config = config })
+end
+
+assert(not control("mp_pvp_play_with_friends").button)
+assert(not control("mp_pvp_find_game").button)
+assert(not control("mp_pvp_leaderboard").button)
+press("mp_pvp_practice")
+assert(page == "pvp_game_select" and intent == "practice")
+
+connected = true
+PVP.update_main_menu_buttons()
+assert(control("mp_pvp_leaderboard").button == "mp_pvp_open_leaderboard")
+MPAPI.matchmaking.group = { pending_return = function() return { home_code = "ABCDEF" } end }
+assert(control("mp_pvp_group_return").label[1]:find("ABCDEF"))
+MPAPI.matchmaking.group = nil
+press("mp_pvp_find_game")
+assert(page == "pvp_find_game")
+PVP._show_searching(true)
+press("mp_pvp_cancel_queue")
+assert(not PVP._is_searching() and control("mp_pvp_find_game").label[1] == "MATCHMAKING")
+
+press("mp_pvp_play_with_friends")
+G.FUNCS[overlay.back]()
+assert(not overlay and not created and not joined)
+
+-- Quick create still passes through the queue guard, including its replay.
+local resume
+MPAPI.matchmaking.guard_queued = function(action)
+	resume = action
+	return true
+end
+press("mp_pvp_play_with_friends")
+press("mp_pvp_create_lobby_nemesis")
+assert(not overlay and not created and resume)
+MPAPI.matchmaking.guard_queued = function() return false end
+resume()
+assert(created and PVP._pvp_kind == PVP.LobbyAccess.PRIVATE)
+assert(PVP._pvp_gamemode == "pvp_nemesis" and PVP.LOBBY.config.ruleset == PVP.RulesetKey.EXPANDED)
+
+press("mp_pvp_play_with_friends")
+press("mp_pvp_create_lobby")
+assert(not overlay and page == "pvp_game_select" and intent == "create_lobby")
+
+press("mp_pvp_play_with_friends")
+local input = control("mp_pvp_lobby_code_input")
+assert(input.all_caps and input.max_length == 6)
+press("mp_pvp_join_lobby_confirm")
+assert(overlay and not joined)
+clipboard = "not a code"
+press("mp_pvp_paste_lobby_code")
+assert(input.ref_table[input.ref_value] == "")
+clipboard = " abc123\n"
+press("mp_pvp_paste_lobby_code")
+assert(overlay and not joined and input.ref_table[input.ref_value] == "ABC123")
+press("mp_pvp_join_lobby_confirm")
+assert(not overlay and joined == "ABC123")
+
+G.FUNCS.mp_pvp_join_lobby_by_code()
+input = control("mp_pvp_lobby_code_input")
+assert(input.ref_table[input.ref_value] == "")
+input.ref_table[input.ref_value] = "DEF456"
+press("mp_pvp_join_lobby_confirm")
+assert(not overlay and joined == "DEF456")
+G.FUNCS.mp_pvp_join_lobby_from_clipboard()
+assert(joined == "ABC123")
+print("ok   Play navigation")

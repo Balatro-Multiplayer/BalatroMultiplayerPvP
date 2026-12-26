@@ -1393,6 +1393,11 @@ return {
 			mp_sticker_draining = "Draining",
 		},
 		dictionary = {
+			-- Play with Friends (ui/pvp_main_menu.lua)
+			b_pvp_play_with_friends_cap = "PLAY WITH FRIENDS",
+			b_pvp_more_modes_cap = "MORE MODES & PARTY",
+			b_pvp_paste_cap = "PASTE",
+			b_pvp_join_cap = "JOIN",
 			-- Find Game (ui/main_menu/find_game.lua)
 			k_pvp_ranked = "Ranked",
 			-- Pending death waiting screen (ui/game/pending_death.lua)
@@ -1865,6 +1870,7 @@ return {
 			loc_playing = "Playing",
 		},
 		v_dictionary = {
+			k_pvp_private_1v1 = "Private 1v1 · #1#",
 			k_almanac_added = "YOUR ALMANAC DECK - #1# added",
 			k_almanac_add = "ADD A DECK - ANTE #1#",
 			k_almanac_confirm = "Select again to add #1#.",

@@ -1,11 +1,22 @@
--- Main menu, copied from the Speedrunning mod's ui/main_menu (buttons.lua + view.lua)
--- and rewired to PvP. Same layout: a big Find Game, a Leaderboard/Practice stack, a
--- Join Lobby column (by-code / from-clipboard), and a big Create Lobby.
+-- Private play and matchmaking are the two main paths. Practice stays available offline.
 
 PVP.main_menu = PVP.main_menu or { buttons = {}, initialized = false }
 
 -- Distinct teal for the Leaderboard button (matches Speed).
 local _leaderboard_colour = { 0.20, 0.74, 0.72, 1 }
+
+local function connected_button(args)
+	args.button = args.button or args.id
+	args.col = true
+	args.enabled = MPAPI.is_connected
+	return MPAPI.disableable_button(args)
+end
+
+local function set_search_action(args, searching)
+	args.label = { searching and localize("b_cancel_search_cap") or localize("k_matchmaking"):upper() }
+	args.button = searching and "mp_pvp_cancel_queue" or "mp_pvp_find_game"
+	args.colour = searching and G.C.RED or G.C.BLUE
+end
 
 function PVP.main_menu.create_buttons()
 	local M = PVP.main_menu
@@ -14,112 +25,86 @@ function PVP.main_menu.create_buttons()
 	end
 	local b = M.buttons
 
+	b.friends = connected_button({
+		id = "mp_pvp_play_with_friends",
+		label = { localize("b_pvp_play_with_friends_cap") },
+		colour = G.C.GREEN,
+		minw = 5.7,
+		minh = 1.55,
+		scale = 0.6,
+	})
 	M.find_game_args = {
 		id = "mp_pvp_find_game",
-		button = "mp_pvp_find_game",
-		colour = G.C.BLUE,
-		minw = 3.65,
+		minw = 5.7,
 		minh = 1.55,
-		label = { localize("b_find_game_cap") },
-		scale = 0.7,
-		col = true,
-		enabled = function()
-			return MPAPI.is_connected()
-		end,
+		scale = 0.6,
 	}
-	b.find_game = MPAPI.disableable_button(M.find_game_args)
-	b.create_lobby = MPAPI.disableable_button({
-		id = "mp_pvp_create_lobby",
-		button = "mp_pvp_create_lobby",
-		colour = G.C.GREEN,
-		minw = 3.65,
-		minh = 1.55,
-		label = localize("b_create_lobby_cap"),
-		scale = 0.7,
-		col = true,
-		enabled = function()
-			return MPAPI.is_connected()
-		end,
-	})
-	b.join_by_code = MPAPI.disableable_button({
-		id = "mp_pvp_join_lobby_by_code",
-		button = "mp_pvp_join_lobby_by_code",
-		colour = G.C.RED,
-		minw = 3.65,
-		minh = 0.6,
-		label = { localize("b_by_code_cap") },
-		scale = 0.45,
-		enabled = function()
-			return MPAPI.is_connected()
-		end,
-	})
-	b.join_from_clipboard = MPAPI.disableable_button({
-		id = "mp_pvp_join_lobby_from_clipboard",
-		button = "mp_pvp_join_lobby_from_clipboard",
-		colour = G.C.PURPLE,
-		minw = 3.65,
-		minh = 0.6,
-		label = { localize("b_from_clipboard_cap") },
-		scale = 0.45,
-		enabled = function()
-			return MPAPI.is_connected()
-		end,
-	})
+	set_search_action(M.find_game_args, PVP._is_searching())
+	b.find_game = connected_button(M.find_game_args)
 	b.practice = MPAPI.disableable_button({
 		id = "mp_pvp_practice",
 		button = "mp_pvp_practice",
 		colour = G.C.ORANGE,
-		minw = 2.65,
-		minh = 1.35,
+		minw = 3.3,
+		minh = 0.72,
 		label = { localize("b_practice_cap") },
-		scale = 0.54,
+		scale = 0.45,
 		col = true,
 		-- Practice is fully local (MPAPI.create_local_lobby) -- no server needed.
 		enabled = true,
 	})
-	b.leaderboard = MPAPI.disableable_button({
+	b.leaderboard = connected_button({
 		id = "mp_pvp_leaderboard",
 		button = "mp_pvp_open_leaderboard",
 		colour = _leaderboard_colour,
-		minw = 2.65,
-		minh = 1.35,
+		minw = 3.3,
+		minh = 0.72,
 		label = { localize("b_leaderboard_cap") },
-		scale = 0.54,
-		col = true,
-		enabled = function()
-			return MPAPI.is_connected()
-		end,
+		scale = 0.45,
+	})
+
+	-- The overlay can stay open through a disconnect. Refresh its actions too.
+	b.create_lobby = connected_button({
+		id = "mp_pvp_create_lobby_nemesis",
+		label = localize("b_create_lobby_cap"),
+		colour = G.C.GREEN,
+		minw = 4.5,
+		minh = 1.45,
+		scale = 0.6,
+	})
+	b.more_modes = connected_button({
+		id = "mp_pvp_create_lobby",
+		label = { localize("b_pvp_more_modes_cap") },
+		colour = G.C.BLUE,
+		minw = 4.5,
+		minh = 0.65,
+		scale = 0.4,
+	})
+	b.join = connected_button({
+		id = "mp_pvp_join_lobby_confirm",
+		label = { localize("b_pvp_join_cap") },
+		colour = G.C.RED,
+		minw = 2,
+		minh = 0.65,
+		scale = 0.45,
 	})
 	M.initialized = true
 end
 
 PVP.update_main_menu_buttons = function()
 	local M = PVP.main_menu
-	if not M.initialized then
-		return
+	for _, button in pairs(M.buttons) do
+		button:update()
 	end
-	M.buttons.find_game:update()
-	M.buttons.create_lobby:update()
-	M.buttons.join_by_code:update()
-	M.buttons.join_from_clipboard:update()
-	M.buttons.leaderboard:update()
 end
 
--- Swap the Find Game button between search / cancel (called by queue.lua).
+-- Swap Matchmaking between search / cancel (called by queue.lua).
 PVP._show_searching_state = function(searching)
 	local M = PVP.main_menu
 	if not M.initialized or not M.find_game_args then
 		return
 	end
-	if searching then
-		M.find_game_args.label = { localize("b_cancel_search_cap") }
-		M.find_game_args.button = "mp_pvp_cancel_queue"
-		M.find_game_args.colour = G.C.RED
-	else
-		M.find_game_args.label = { localize("b_find_game_cap") }
-		M.find_game_args.button = "mp_pvp_find_game"
-		M.find_game_args.colour = G.C.BLUE
-	end
+	set_search_action(M.find_game_args, searching)
 	M.buttons.find_game:update()
 end
 
@@ -158,39 +143,16 @@ PVP.build_pre_lobby_ui = function()
 						n = G.UIT.R,
 						config = { align = "cm", padding = 0.1, r = 0.1, emboss = 0.1, colour = G.C.L_BLACK, mid = true },
 						nodes = {
+							b.friends.node,
 							b.find_game.node,
 							{
 								n = G.UIT.C,
-								config = { align = "cm" },
+								config = { align = "cm", padding = 0.05 },
 								nodes = {
-									{ n = G.UIT.R, config = { align = "cm" }, nodes = {
-										{ n = G.UIT.C, config = { align = "cm", padding = 0.05 }, nodes = { b.leaderboard.node } },
-										{ n = G.UIT.C, config = { align = "cm", padding = 0.05 }, nodes = { b.practice.node } },
-									} },
+									{ n = G.UIT.R, config = { align = "cm" }, nodes = { b.practice.node } },
+									{ n = G.UIT.R, config = { align = "cm" }, nodes = { b.leaderboard.node } },
 								},
 							},
-							{
-								n = G.UIT.C,
-								config = { align = "cm", padding = 0.1, r = 0.2, colour = G.C.BLACK },
-								nodes = {
-									{
-										n = G.UIT.C,
-										config = { align = "cm", maxh = 1.4 },
-										nodes = {
-											{ n = G.UIT.T, config = { text = localize("k_join_lobby_cap"), scale = 0.45, colour = G.C.UI.TEXT_LIGHT, vert = true, maxh = 1.4 } },
-										},
-									},
-									{
-										n = G.UIT.C,
-										config = { align = "cm", padding = 0.1 },
-										nodes = {
-											{ n = G.UIT.R, config = { align = "cm" }, nodes = { b.join_by_code.node } },
-											{ n = G.UIT.R, config = { align = "cm" }, nodes = { b.join_from_clipboard.node } },
-										},
-									},
-								},
-							},
-							b.create_lobby.node,
 						},
 					},
 				},
@@ -199,14 +161,9 @@ PVP.build_pre_lobby_ui = function()
 	}
 end
 
--- ── Create Lobby overlay ─────────────────────────────────────────────────────
--- Gamemode (shape) picker, same grid-of-buttons style as the Practice overlay
--- below. Nemesis IS the 1v1 shape (its rotating pairing degenerates identically
--- to plain pairwise at exactly 2 players, see referee.lua) so there's no separate
--- "1v1" option. Ruleset (default Balanced) is picked afterward, once inside the
--- lobby, via Lobby Options (ui/lobby/lobby_options.lua) -- not here.
--- Pillar page: ui/main_menu/game_select.lua; each pillar presses the per-mode handler below.
+-- The full picker remains available from Friends and the create shortcut.
 G.FUNCS.mp_pvp_create_lobby = function()
+	G.FUNCS.exit_overlay_menu()
 	MPAPI.pages.show("pvp_game_select", { intent = "create_lobby" })
 end
 
@@ -235,57 +192,105 @@ G.FUNCS.mp_pvp_create_lobby_party = function()
 	PVP.pvp_create_party_lobby()
 end
 
--- ── Join overlays (copied from Speed's join.lua) ─────────────────────────────
--- CONFIRMED LIVE BUG, fixed by capturing this table directly: create_UIBox_generic_options
--- wraps create_text_input's node in a way that leaves config.ref_table nil on the node
--- create_UIBox_generic_options's own get_UIE_by_ID(id) resolves back later -- the confirm
--- button used to re-fetch the node by id and read code.config.ref_table.text off of it,
--- which is always nil under this wrapper (reproduced live: the typed code still renders
--- correctly on screen -- create_text_input itself writes into THIS SAME table -- but
--- get_UIE_by_ID's returned node's own .config.ref_table field is nil regardless of input
--- method, real click+type or simulated), so "Join Lobby" silently no-opped on every valid
--- code with no error shown. Capturing the table by closure instead of re-deriving it from
--- the node tree sidesteps whatever create_UIBox_generic_options does to that field, since
--- it's the same physical table object create_text_input mutates either way.
-local mp_pvp_lobby_code_ref = { text = "" }
-G.FUNCS.mp_pvp_join_lobby_by_code = function()
-	mp_pvp_lobby_code_ref.text = ""
+-- ── Play with Friends ──────────────────────────────────────────────────────
+-- Keep the input's actual ref_table: the node returned by get_UIE_by_ID is a
+-- wrapper, not the node create_text_input writes to.
+local lobby_code = { text = "" }
+local code_input
+local CODE_LENGTH = 6
+
+local function clipboard_code()
+	local code = (love.system.getClipboardText and love.system.getClipboardText()) or ""
+	return code:gsub("%s", ""):upper()
+end
+
+G.FUNCS.mp_pvp_paste_lobby_code = function()
+	local code = clipboard_code()
+	if #code > CODE_LENGTH or not code:match("^[A-Z0-9]+$") then return end
+	lobby_code.text = code
+	-- Balatro builds individual letter nodes and a cursor from the initial value.
+	code_input:update()
+end
+
+G.FUNCS.mp_pvp_play_with_friends = function()
+	PVP.main_menu.create_buttons()
+	local b = PVP.main_menu.buttons
+	local ui = PVP.UI.UTILS
+	local function caption(text, scale)
+		return ui.create_row({ align = "cm", padding = 0.05 }, {
+			ui.create_text_node(text, { scale = scale, colour = G.C.UI.TEXT_LIGHT, shadow = true }),
+		})
+	end
+
+	lobby_code.text = ""
+	code_input = MPAPI.ui_element(function()
+		return ui.create_row({ align = "cm" }, {
+			create_text_input({
+				id = "mp_pvp_lobby_code_input",
+				ref_table = lobby_code,
+				ref_value = "text",
+				prompt_text = localize("k_lobby_code_cap"),
+				max_length = CODE_LENGTH,
+				all_caps = true,
+				w = 4,
+				h = 0.6,
+			}),
+		})
+	end)
+
+	-- Nemesis with two players is a normal 1v1. Don't make the host pick
+	-- a format or duplicate the private ruleset default from pvp_api/flow.lua.
+	local ruleset = PVP.default_ruleset(PVP.GamemodeKey.PVP_NEMESIS, PVP.LobbyAccess.PRIVATE)
+	local summary = localize({
+		type = "variable",
+		key = "k_pvp_private_1v1",
+		vars = { PVP.ruleset_display_name(ruleset) },
+	})
+	local host = ui.create_column({ align = "cm", padding = 0.1 }, {
+		ui.create_row({ align = "cm" }, { b.create_lobby.node }),
+		caption(summary, 0.42),
+		ui.create_row({ align = "cm" }, { b.more_modes.node }),
+	})
+	local join = ui.create_column({ align = "cm", padding = 0.15, r = 0.2, colour = G.C.BLACK }, {
+		caption(localize("k_join_lobby_cap"), 0.5),
+		ui.create_row({ align = "cm" }, { code_input.node }),
+		ui.create_row({ align = "cm", padding = 0.1 }, {
+			UIBox_button({
+				button = "mp_pvp_paste_lobby_code",
+				label = { localize("b_pvp_paste_cap") },
+				colour = G.C.PURPLE,
+				minw = 2,
+				minh = 0.65,
+				scale = 0.45,
+				col = true,
+			}),
+			b.join.node,
+		}),
+	})
 	G.FUNCS.overlay_menu({
 		definition = create_UIBox_generic_options({
 			snap_back = true,
 			contents = {
-				{
-					n = G.UIT.R,
-					config = { align = "cm", padding = 0.2, r = 0.1 },
-					nodes = {
-						{ n = G.UIT.R, config = { align = "cm", padding = 0.05 }, nodes = {
-							{ n = G.UIT.T, config = { text = localize("k_lobby_code_cap"), scale = 0.5, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
-						} },
-						{ n = G.UIT.R, config = { align = "cm", padding = 0.1 }, nodes = {
-							create_text_input({ id = "mp_pvp_lobby_code_input", ref_table = mp_pvp_lobby_code_ref, ref_value = "text", prompt_text = localize("k_lobby_code_cap"), max_length = 6, all_caps = true, w = 4, h = 0.6 }),
-						} },
-						{ n = G.UIT.R, config = { align = "cm", padding = 0.1 }, nodes = {
-							UIBox_button({ id = "mp_pvp_join_lobby_confirm", button = "mp_pvp_join_lobby_confirm", colour = G.C.GREEN, minw = 2, minh = 0.6, label = { localize("k_join_lobby_cap") }, scale = 0.45 }),
-						} },
-					},
-				},
+				caption(localize("b_pvp_play_with_friends_cap"), 0.65),
+				ui.create_row({ align = "cm", padding = 0.2 }, { host, join }),
 			},
 		}),
 	})
 end
 
+-- TAB+J opens the same input; TAB+V still joins immediately.
+G.FUNCS.mp_pvp_join_lobby_by_code = G.FUNCS.mp_pvp_play_with_friends
+
 G.FUNCS.mp_pvp_join_lobby_confirm = function()
-	local text = mp_pvp_lobby_code_ref.text or ""
-	text = text:match("^%s*(.-)%s*$") or ""
-	if #text > 0 then
+	local text = lobby_code.text:gsub("%s", "")
+	if #text > 0 and MPAPI.is_connected() then
 		G.FUNCS.exit_overlay_menu()
 		PVP.pvp_join_lobby(text)
 	end
 end
 
 G.FUNCS.mp_pvp_join_lobby_from_clipboard = function()
-	local code = (love.system.getClipboardText and love.system.getClipboardText()) or ""
-	code = code:match("^%s*(.-)%s*$") or ""
+	local code = clipboard_code()
 	if #code > 0 then
 		PVP.pvp_join_lobby(code)
 	end
