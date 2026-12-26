@@ -332,8 +332,10 @@ start(A.PRIVATE, "0000000S")
 check(sent[1] and sent[1].metadata and sent[1].metadata.cocktail_recipe == false, "no decks clears the last game's recipe")
 join(sent[1].metadata)
 check(PVP.cocktail_recipe() == nil, "a cleared recipe falls back to the player's own settings")
-start(A.RANKED, "1100000H")
-check(#sent == 1 and sent[1].start, "a matchmade lobby keeps the recipe it queued with")
+for _, kind in ipairs({ A.RANKED, A.CASUAL }) do
+	start(kind, "1100000H")
+	check(#sent == 1 and sent[1].start, kind .. " keeps the recipe it queued with")
+end
 leave()
 
 print()
