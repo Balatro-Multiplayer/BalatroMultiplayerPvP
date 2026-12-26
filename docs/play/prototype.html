@@ -228,6 +228,40 @@ input.code:focus{outline:none;border-color:#F19D38}
 .proposal .odesc{overflow:auto;max-height:440px}
 .proposal .otabs .b{font-size:23px}
 .proposal .b:disabled{color:#c6ced1}
+/* Rulebook */
+.book{width:1200px}
+.booknav{display:flex;align-items:center;gap:12px}
+.booknav h1{margin-right:auto;letter-spacing:.04em}
+.booknav .b{font-size:24px;padding:9px 22px}
+.bookgrid{display:grid;grid-template-columns:190px 244px 1fr;gap:12px;height:522px}
+.bookgrid>*{min-height:0;overflow:auto;padding:3px 4px 8px}
+.bookgrid .otabs .b{flex:none;padding:11px 10px;font-size:23px}
+.bookgrid .topics .b{--c:#52656b}
+.bookgrid .topics .b.on{--c:#4091F7}
+.bookgrid .lesson{padding:18px 22px;line-height:1.2;font-size:22px}
+.lesson h2,.lesson p{margin:0 0 14px}
+.lesson p b{display:block;font-size:20px;margin-bottom:3px}
+.lesson .example{padding:12px;background:#141d20;border-radius:10px;font-size:19px}
+.sequence{display:flex;gap:6px;margin:6px 0 10px}
+.sequence span{flex:1;display:grid;place-items:center;text-align:center;padding:6px 3px;border-radius:7px;background:#36464a;border:2px solid #53696d;min-height:70px;overflow-wrap:anywhere}
+.sequence span.marked{border-color:#f5c960;background:#584827}
+.sequence span.used{color:#b4c3c6;background:#233034}
+.sequence small{font-size:18px;color:#ffd675}
+.example .b{font-size:19px}
+.booklist{display:grid;gap:8px;padding:12px}
+.bookrow{display:grid;grid-template-columns:220px 1fr 170px;gap:18px;align-items:center}
+.bookrow .lp{font-size:24px}
+.bookrow .b{font-size:20px}
+.book .how{grid-template-columns:220px 1fr}
+.book .lead{margin:0}
+.book .bookrow .booklink{margin-left:8px}
+.bookgrid .mu,.bookrow.mu{color:#d7e1e4}
+.book .how p{font-size:22px}
+.setup .pickrow{display:flex;gap:8px}
+.pickrow .choice{flex:1}
+.pickrow .b.info{width:100px;font-size:19px}
+.orderstatus{display:flex;align-items:center;justify-content:center;gap:16px}
+.booklink{font-size:19px}
 </style>
 
 <div class="chrome">
@@ -243,7 +277,7 @@ input.code:focus{outline:none;border-color:#F19D38}
   <option value="">Screen…</option><option value="home">Main menu</option><option value="friends">Play with Friends</option>
   <option value="room">Host lobby</option><option value="guest">Guest lobby</option><option value="options">Game setup</option>
   <option value="guestopts">Guest settings</option><option value="online">Matchmaking</option><option value="boards">Leaderboard</option>
-  <option value="practice">Practice</option><option value="almanac">Almanac</option>
+  <option value="practice">Practice</option><option value="book">Rulebook</option><option value="order">The Order</option><option value="almanac">Almanac</option>
  </select>
  <button id="reset">Reset</button>
 </div>
@@ -319,11 +353,16 @@ const handles=['ante_up','foilhound','plasma_pete','wee_joker','cavendish','mr_b
 let after=true,page,historyStack,people,mode,rule,open,weekly,accepted,queue,game,backTo,actions
 let lives,stake,locks,shared=false,codeShown=false,optTab='Match',board,searchStart,lastPage
 let panel='',overrides={}
-const go=next=>{historyStack.push(page);page=next;panel=''}
+const go=next=>{
+ historyStack.push({page,panel})
+ page=next;panel=''
+ if(next==='order'||next==='book')selectChapter(0)
+}
 const back=()=>{
  if(panel){panel='';return}
  if(page==='room'&&after){people=1;codeShown=false}
- page=historyStack.pop()||'home'
+ const previous=historyStack.pop()
+ page=previous?.page||'home';panel=previous?.panel||''
 }
 const home=()=>{page='home';historyStack=[];panel='';people=1}
 function host(){
@@ -380,7 +419,7 @@ const ICON={
  die:'<path d="M1 0h7v1h1v7h-1v1h-7v-1h-1v-7h1z"/><path fill="#755798" d="M2 2h1v1h-1zM6 2h1v1h-1zM4 4h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1z"/>'}
 const ico=(n,s=22,c='currentColor')=>`<svg class="ico" viewBox="0 -1 9 11" width="${s}" height="${s*11/9}" fill="${c}" shape-rendering="crispEdges" aria-hidden="true">${ICON[n]}</svg>`
 const stat=(l,v,c='')=>`<div class="stat">${l}<b class="${c}">${v}</b></div>`
-const isModal=p=>['options','modePicker','rulePicker','boards','join','accept','browse','almanac','friends','search','guestopts'].includes(p)
+const isModal=p=>['options','modePicker','rulePicker','boards','join','accept','browse','book','order','almanac','friends','search','guestopts'].includes(p)
 const logo=(top,w)=>`<img class="logo" src="${A}pvp_title.png" alt="Player vs Player" style="top:${top}px;width:${w}px">`
 const pcard=(i,hostIdx=0,who=names[i])=>`<div class="pc ${i%2?'red':''}"><span>${who}</span><i>${suits[i%4]}</i><small>${i===hostIdx?'Host':'Ready'}</small></div>`
 const seats=(n,top,list=names.slice(0,people),invite='')=>`<div class="seats" style="top:${top}px">${Array.from({length:n},(_,i)=>i<list.length?pcard(i,0,list[i]):i===list.length&&invite?invite:'<div class="cb"></div>').join('')}</div>`
@@ -393,13 +432,13 @@ function menu(){
   <div class="cluster"><span class="vl">JOIN LOBBY</span><div class="col">${B('BY CODE',to('join'),'red')}${B('FROM CLIPBOARD',to('join'),'purple')}</div></div>${B('CREATE<br>LOBBY',to('create'),'green')}</div>`
  return logo(96,700)+`<div class="news">${alm(40)}<span class="t"><span class="sticker">NEW!</span> <span class="g">Almanac</span> is here<small>Featured 1v1 · online and in private games</small></span>${B('HOW TO PLAY',to('almanac'),'orange')}</div>
  <div class="bar">${B('PLAY WITH FRIENDS',to('friends'),'green hero')}
- ${B('MATCHMAKING',to('online'),'blue hero')}${B('PRACTICE',to('practice'),'orange mid')}</div>`
+ ${B('MATCHMAKING',to('online'),'blue hero')}<div class="col">${B('PRACTICE',to('practice'),'orange')}${B('RULEBOOK',to('book'),'teal')}</div></div>`
 }
 function card({head,f,cls='blue',dis=false,k,title,desc,stats='',foot=''}){
  return `<div class="card">${B(head,f,cls,dis)}${pill(k,title)}${k==='Almanac'?alm(52):chip(k)}<div class="desc">${desc}</div>${stats?`<div class="stats">${stats}</div>`:''}${foot}</div>`
 }
 function picker(p){
- const ranked=p==='ranked',creating=p==='create',group=historyStack.includes('party')
+ const ranked=p==='ranked',creating=p==='create',group=historyStack.some(s=>s.page==='party')
  const order=ranked?['Vanilla','Balanced','Expanded','Major League','Smallworld','Almanac']:creating?['Nemesis','Battle Royale','Manhunt','Teams','Party']:['Nemesis','Battle Royale','Teams','Smallworld']
  const tabs=creating||group?'':`<div class="tabs" style="top:${ranked||p==='casual'?250:268}px">${B('RANKED',()=>page='ranked',p==='ranked'?'red':'grey')}${B('CASUAL',()=>page='casual',p==='casual'?'blue':'grey')}</div>`
  const live={Expanded:[1,30],'Battle Royale':[0,3]}
@@ -410,25 +449,25 @@ function picker(p){
   const [q,g]=live[k]||[0,0]
   const stats=creating?stat('Players',k==='Party'?'2-8':'2-16').replace('class="stat"','class="stat" style="grid-column:span 2"'):
    (ranked&&!preview?stat('Rating','600')+stat('Placement','0/5'):'')+(preview?'':stat('In Queue',q)+stat('In Game',g))
-  const foot=preview?B('How to play<br>Almanac',to('almanac'),'orange'):['Balanced','Expanded','Smallworld','Nemesis','Battle Royale','Teams'].includes(k)&&!creating?B('Uses<br>The Order',()=>{},'blue'):''
+  const foot=preview?B('How to play<br>Almanac',to('almanac'),'orange'):['Balanced','Expanded','Smallworld','Nemesis','Battle Royale','Teams'].includes(k)&&!creating?B('Uses<br>The Order',to('order'),'blue'):''
   return card({head:preview?'Coming Soon!':creating?'CREATE':'QUEUE',cls:creating?'orange':'blue',dis:preview||(group&&k==='Nemesis'),
    f:()=>{if(!creating)return search(name+(ranked?' Ranked':' · Casual'));host();mode=k;go(k==='Party'?'party':'room')},
    k:k==='Smallworld'&&ranked?'Smallworld Ranked':k,title:name+(ranked&&!preview?'<br>Ranked':creating&&k==='Nemesis'?'':''),desc,stats,foot})
  }).join('')+'</div>'
 }
 function practice(){
- return logo(6,650)+`<div class="cards" style="top:300px">`+['Balanced','Expanded','Vanilla','Smallworld'].map(k=>card({head:'START',cls:'green',f:()=>launch('Solo · '+k),k,title:k,desc:descriptions[k],stats:stat('Best','—')+stat('Runs','0')})).join('')+'</div>'
+ return logo(6,650)+`<div class="cards" style="top:300px">`+['Balanced','Expanded','Vanilla','Smallworld'].map(k=>card({head:'START',cls:'green',f:()=>launch('Solo · '+k),k,title:k,desc:descriptions[k],stats:stat('Best','—')+stat('Runs','0'),foot:after?B('The Order · '+orderOptions(k)[0],to('order'),'slate booklink'):''})).join('')+'</div>'
 }
 function online(){
  const f=(o)=>`<div class="fmt ${o.cls||''}"><div class="fl">${pill(o.k,o.title)}${o.art||chip(o.k,56)}</div><div class="fm"><div class="desc">${o.desc}</div><div class="stats">${o.stats}</div></div><div class="fr">${o.btns}</div>${o.tag?`<span class="sticker">${o.tag}</span>`:''}</div>`
  return logo(-14,400)+
  `<div class="sect" style="top:256px"><span>THE MAIN GAME</span></div>
- <div class="fmts" style="top:286px">${f({k:'Ranked',title:'Ranked',art:chip('Expanded',56),desc:'1v1 · Expanded',stats:stat('Rating','1432')+stat('In Queue','14')+stat('In Game','61'),btns:B('QUEUE',()=>search('Expanded Ranked'),'blue')})}
+ <div class="fmts" style="top:286px">${f({k:'Ranked',title:'Ranked',art:chip('Expanded',56),desc:'1v1 · Expanded',stats:stat('Rating','1432')+stat('In Queue','14')+stat('In Game','61'),btns:B('QUEUE',()=>search('Expanded Ranked'),'blue')+B('THE ORDER',to('order'),'slate sm')})}
  ${f({k:'Unranked',title:'Unranked',desc:`1v1 · No rating change<br><span class="mu" style="font-size:18px">${[...accepted].map(label).join(' · ')||'Choose a ruleset'}</span>`,stats:stat('Rulesets',accepted.size)+stat('In Queue','9')+stat('In Game','22'),btns:B('QUEUE',queueUnranked,'blue',!accepted.size)+B('RULESETS',to('accept'),'slate sm')})}</div>
  <div class="sect" style="top:470px"><span>SPECIAL FORMATS</span></div>
  <div class="fmts" style="top:500px">${f({k:'Smallworld Ranked',title:'Smallworld',cls:'world',tag:'RANKED',desc:'75% of cards banned at random',stats:stat('Rating','1182')+stat('In Queue','2')+stat('In Game','6'),btns:B('QUEUE',()=>search('Smallworld Ranked'),'blue')+B('STANDINGS',to('boards'),'teal sm')})}
  ${f({k:'Almanac',title:'Almanac',cls:'featured',tag:'NEW · FEATURED',art:alm(42),desc:'Stack decks. Share boss effects.',stats:stat('Skill','Hidden')+stat('In Queue','5')+stat('In Game','18'),btns:B('QUEUE',()=>search('Almanac · Skill matched · No ladder'),'blue')+B('HOW TO PLAY',to('almanac'),'orange sm')})}</div>
- <div class="at row" style="top:694px;white-space:nowrap">${B('BROWSE OPEN GAMES',to('browse'),'teal')}${B('LEADERBOARD',to('boards'),'slate')}</div>`
+ <div class="at row" style="top:694px;white-space:nowrap">${B('BROWSE OPEN GAMES',to('browse'),'teal')}${B('RULEBOOK',to('book'),'slate')}${B('LEADERBOARD',to('boards'),'slate')}</div>`
 }
 const queueUnranked=()=>search('Unranked · '+[...accepted].map(label).join(' / '))
 // Simulate copying without overwriting the reviewer's clipboard.
@@ -487,10 +526,14 @@ function scene(p){
 function setupChoices(kind,items,current,choose,ro){
  return `<div class="modal setup"><h1>${kind}</h1>${items.map(k=>{
   const unavailable=kind==='Game mode'&&rule==='Almanac'&&k!=='Head-to-Head'||k==='Almanac'&&people>2
-  return B(`<b>${k===current?'✓ ':''}${label(k)}</b><span>${descriptions[k]}</span>`,()=>{choose(k);back()},'choice '+(k===current?'green':'slate'),ro||unavailable)
+  const choice=B(`<b>${k===current?'✓ ':''}${label(k)}</b><span>${descriptions[k]}</span>`,()=>{choose(k);back()},'choice '+(k===current?'green':'slate'),ro||unavailable)
+  if(kind!=='Ruleset')return choice
+  const info=k==='Almanac'?B('How to play',to('almanac'),'orange info'):B(`The Order<br>${orderOptions(k)[0]} ›`,to('order'),'slate info')
+  return `<div class="pickrow">${choice}${info}</div>`
  }).join('')}${B('Back',back,'orange back')}</div>`
 }
 // The summary and editor share the same illustrative defaults.
+const orderOptions=k=>k==='Major League'?['Partial']:k==='Vanilla'?['Off']:['On','Off']
 function settings(rule,weekly,guest){
  const draft=rule==='Almanac',league=rule==='Major League'
  return {
@@ -504,7 +547,7 @@ function settings(rule,weekly,guest){
    ['Seed','Use a fresh seed or a fixed one.',['Random','Fixed']]],
   Blinds:[
    ['Boss Blind effects','Keep the boss effect during PvP.',['On','Off']],
-   ['The Order','Continue card rolls across antes rather than restarting each ante.',league?['Partial']:rule==='Vanilla'?['Off','On']:['On','Off']]],
+   ['The Order','Continue card rolls across antes rather than restarting each ante.',orderOptions(rule)]],
   'Round Loss':[['Lose a life on','Which lost blinds cost a life.',['PvP blind','Any blind']]],
   Clock:[
    ['Timer','Limit the time each player has.',league?['Locked']:['Off','On']],
@@ -515,7 +558,7 @@ function settings(rule,weekly,guest){
  }
 }
 function options(guest=false){
- if(guest&&historyStack.at(-1)==='joined'){
+ if(guest&&historyStack.at(-1)?.page==='joined'){
   const [,guestMode,name]=game.split(' · ')
   const guestRule=Object.keys(short).find(k=>short[k]===name)||name
   return editor(true,guestMode,guestRule,guestRule==='Weekly')
@@ -545,6 +588,7 @@ function editor(ro,mode,rule,weekly){
  if(page==='rulePicker'||panel==='Ruleset')return setupChoices('Ruleset',list,cur,setRule,ro)
  if(after&&!panel){
   return `<div class="modal setup"><h1>GAME SETUP</h1><div class="row">${chooseMode}${chooseRule}</div>
+   <div class="orderstatus">The Order · ${value(rows.Blinds.find(row=>row[0]==='The Order'))}${B('What is The Order?',to('order'),'slate booklink')}${rule==='Almanac'?B('How to play Almanac',to('almanac'),'orange booklink'):''}</div>
    <div class="inset"><div class="changes"><b>CUSTOM SETTINGS</b><span class="g">${changes.length} changed</span></div>
    ${changes.map(row=>`<div class="changes"><span>${row[0]}</span><span>${row[2][0]} → ${value(row)}</span></div>`).join('')||'Using ruleset defaults.'}</div>
    <div class="row">${B('All settings',()=>panel='settings','blue')}${defaults}</div>
@@ -568,7 +612,7 @@ function editor(ro,mode,rule,weekly){
  const desc=`<div class="inset odesc"><h3 style="color:${(pal[cur]||pal.Expanded)[1]}">${cur==='Weekly'?'Bing Bong':label(cur)}</h3><p>${descriptions[cur]}</p>
   ${after?`<p class="mu">${cur==='Almanac'?'Head-to-Head only · stake is drafted':cur==='Major League'?'Tournament preset':''}</p>
   <p>${descriptions[mode]}</p><p class="g">${changes.length} changed</p>
-  ${optTab==='Blinds'?'<p>The Order: players who see the same number of rolls stay in sync. Extra rolls move you ahead. MLBa uses it only for Vouchers, Bloodstone and The Idol.</p>':''}`:''}</div>`
+  ${optTab==='Blinds'?B('What is The Order?',to('order'),'blue booklink'):''}`:''}</div>`
  return `<div class="modal" style="width:1100px">${head}<div class="ob"><div class="otabs">${tabs.map(t=>B(t+(after&&changed(rows[t]).length?' •':''),()=>optTab=t,t===optTab?'on':'')).join('')}${featured}</div>
   <div class="inset olist">${rows[optTab].map(settingRow).join('')}</div>${desc}</div>
   <div class="foot">${ro?'Only the host can change Lobby Options.':after?'Dots show changes from defaults. Random rerolls unlocked ruleset, lives and stake.':'Reset uses this ruleset’s default. Restore Expanded clears all choices and returns to Expanded.'}</div>
@@ -604,24 +648,169 @@ function friends(){
 function accept(){
  return `<div class="modal" style="width:880px"><h1>UNRANKED · 1v1</h1><p class="lead">Happy to play any checked ruleset. Fewer choices can mean a longer wait.</p>
  <div class="row">${unrankedRules.map(k=>{const on=accepted.has(k);return `<div class="toggle ${on?'on':''}">${pill(k,label(k))}${chip(k,56)}<div class="desc">${descriptions[k]}</div>${B(on?ico('check',16)+' PLAYING':'SKIPPED',()=>on?accepted.delete(k):accepted.add(k),on?'green':'grey')}</div>`}).join('')}</div>
- ${B(accepted.size?'FIND GAME':'CHOOSE ONE',queueUnranked,'blue" style="font-size:34px;padding:14px',!accepted.size)}${B('Back',back,'orange back')}</div>`
+ <div class="row">${B('Compare rulesets',to('book'),'slate')}${B(accepted.size?'FIND GAME':'CHOOSE ONE',queueUnranked,'blue" style="font-size:34px;padding:14px',!accepted.size)}</div>${B('Back',back,'orange back')}</div>`
 }
 function browse(){
  const games=[['Mika','Teams','Expanded',2,4],['Monty','Battle Royale','Smallworld',4,8],['Kai','Manhunt','Vanilla',3,4],['Ace','Head-to-Head','Weekly',1,2]]
  return `<div class="modal" style="width:960px"><h1>OPEN GAMES</h1><p class="lead">${people>1?`Choose a lobby with room for all ${people} players.`:'Choose a lobby with an open seat.'}</p><div class="list">`+
  games.map(([h,m,r,n,max])=>`<div class="li"><span>${h}</span>${pill(m)}<span class="mu">${label(r)}</span><span class="n">${n}/${max}</span>${B(max-n<people?'TOO FULL':'JOIN '+people,()=>{game=`${h} · ${m} · ${label(r)}`;go('joined')},'green',max-n<people)}</div>`).join('')+
- `</div><div class="row">${historyStack.at(-1)==='room'?'':B('HOST AN OPEN GAME',()=>{create();open=true},'orange" style="font-size:24px;padding:10px 30px')}</div>${B('Back',back,'orange back')}</div>`
+ `</div><div class="row">${historyStack.at(-1)?.page==='room'?'':B('HOST AN OPEN GAME',()=>{create();open=true},'orange" style="font-size:24px;padding:10px 30px')}</div>${B('Back',back,'orange back')}</div>`
+}
+/* Rulebook · The Order guide adapted from qcom's play menu proposal.
+   Each topic compares vanilla, The Order and the practical result. */
+const common=['8 Ball','Riff-Raff','Hallucination','Mail-In Rebate','Superposition','To Do List']
+const tarots=['High Priestess','Judgement','Emperor','Justice']
+let chapter,topic,youAt,nemesisAt
+function selectChapter(i){
+ chapter=i;topic=0;youAt=3;nemesisAt=5
+}
+function sequence(title,cards,markers={},used=[]){
+ return `<b class="mu">${title}</b><div class="sequence">${cards.map((name,i)=>
+  `<span class="${used.includes(i)?'used':markers[i]?'marked':''}">${name}${markers[i]?`<small>${markers[i]}</small>`:''}</span>`).join('')}</div>`
+}
+function queueDemo(){
+ const markers=youAt===nemesisAt?{[youAt]:'Both next'}:{[youAt]:'You next',[nemesisAt]:'Rival next'}
+ return sequence('Common Joker queue',common,markers,common.map((_,i)=>i).filter(i=>i<Math.min(youAt,nemesisAt)))+
+  `<div class="row">${B('You draw',()=>youAt++,'blue',youAt===common.length-1)}${B('Rival draws',()=>nemesisAt++,'red',nemesisAt===common.length-1)}${B('Reset example',()=>{youAt=nemesisAt=0},'slate')}</div>`
+}
+const orderGuide=[
+ ['The idea',[
+  {title:'One queue per game',
+   vanilla:'Each ante starts fresh lists for shop offers, Jokers, Vouchers and packs.',
+   order:'Each list runs for the whole game. You and your Nemesis get the same sequence on the same seed, but keep your own place in it.',
+   result:'You’ve seen three Common Jokers; your rival has seen five. Catch up to see the same next offer. Try advancing each player below.',
+   example:queueDemo},
+  {title:'Staying in step',
+   result:'A new ante doesn’t bring you back into sync. Rerolls, packs, tags and cards that create other cards can advance one player without moving the other.',
+   example:()=>sequence('You',common,{2:'Next'})+sequence('Nemesis · one extra reroll',common,{4:'Next'})},
+  {title:'Different seed',
+   result:'The Order changes the seed internally. Entering the same seed in vanilla won’t recreate an Order run.'},
+  {title:'Per ruleset',
+   result:'Expanded, Balanced, Smallworld and Almanac start with The Order on. Vanilla locks it off. MLBa uses only the Voucher queue and The Idol’s pick. Bloodstone has a separate ruleset change.',
+   example:()=>`Check the current host setting in Game Setup. The Rulebook index shows defaults.`}
+ ]],
+ ['Shop',[
+  {title:'Slot type',vanilla:'The shop rolls a fresh sequence of slot types each ante.',
+   order:'One list determines whether each slot holds a Joker, Tarot, Planet or playing card.',
+   result:'Compare your tenth slot with your rival’s tenth slot, even if you reached them in different antes.'},
+  {title:'Joker rarity',vanilla:'The shop, Buffoon Packs and Judgement each roll rarity separately per ante.',
+   order:'They normally draw from one rarity queue.',
+   result:'A Buffoon Pack can take the rarity rolls your next shop would have used. Judgement has a separate queue from Black Stake.'},
+  {title:'Which Joker',vanilla:'Each source and ante has its own lists. Duplicates reroll on a side list.',
+   order:'Common, Uncommon and Rare Jokers each have a game-long queue. An ineligible duplicate is skipped.',
+   result:'If you already own Riff-Raff, you move on to Hallucination.',
+   example:()=>sequence('Common Jokers',common,{1:'Owned',2:'Next'},[0,1])},
+  {title:'Editions & stickers',vanilla:'Editions are rolled after the Joker, by ante and source.',
+   order:'Each rarity has an edition queue. On higher stakes, stickered Jokers use separate queues.',
+   result:'A sticker roll doesn’t take the next clean Joker.'},
+  {title:'Tarots, Planets & Spectrals',vanilla:'The shop rolls its own lists each ante.',
+   order:'Each type has a game-long list shared with cards that create it outside packs.',
+   result:'Creating a Tarot can change the next Tarot offered in the shop.',
+   example:()=>sequence('Shop Tarots',tarots,{0:'Next'})},
+  {title:'Booster Packs',vanilla:'Pack offers are rolled per ante.',
+   order:'Arcana, Celestial, Spectral, Buffoon and Standard Pack offers follow one continuous list.',
+   result:'Skipping a shop delays your chance to see its offers rather than throwing away the rest of that ante’s list.'},
+  {title:'Rerolls',result:'A reroll uses the next entries in your queues. Your rival stays put.',example:queueDemo}
+ ]],
+ ['Vouchers',[
+  {title:'Voucher queue',vanilla:'Each ante rolls a Voucher and uses a fallback list if it’s unavailable.',
+   order:'A Voucher and its upgrade share a position in the same game-long queue.',
+   result:'Buying Overstock makes Overstock Plus eligible in its place.',
+   example:()=>sequence('Each pair occupies one entry',['Overstock → Overstock Plus','Clearance Sale → Liquidation'])},
+  {title:'Voucher Tag',vanilla:'The tag draws from a separate list.',
+   order:'The tag draws from the same queue as the shop.',
+   result:'Taking a Voucher Tag moves you one offer ahead, just like seeing another ante’s Voucher.'},
+  {title:'Major League',result:'MLBa keeps the Voucher queue even though it disables most other parts of The Order.'}
+ ]],
+ ['Skip Tags',[
+  {title:'Tags offered',result:'The Order doesn’t change which tags you’re offered. Those still roll per ante. Taking a tag can change what you see later.'},
+  {title:'Uncommon & Rare',vanilla:'The free Joker comes from a list specific to the tag.',
+   order:'Tags use the same Uncommon or Rare queue as the shop.',
+   result:'Both players saw Madness and Séance. Your Uncommon Tag gives you Castle, so you move on to Cartomancer.',
+   example:()=>sequence('Uncommon Jokers',['Madness','Séance','Castle','Cartomancer','The Idol'],{2:'Rival next',3:'You next'},[0,1])},
+  {title:'Top-up Tag',result:'Every Joker the tag creates consumes a Common Joker offer. Your shop skips ahead by that many.'}
+ ]],
+ ['Packs',[
+  {title:'Arcana, Celestial & Spectral',vanilla:'Pack contents roll per ante.',
+   order:'Each pack type has its own game-long queue, separate from the shop.',
+   result:'Seeing Tarots in an Arcana Pack doesn’t consume your shop’s Tarot offers.',
+   example:()=>sequence('Shop Tarots',tarots.slice(0,3))+sequence('Arcana Packs',['Emperor','Justice','High Priestess'])},
+  {title:'Buffoon Pack',result:'Buffoon Packs share the shop’s rarity, Joker, edition and sticker queues. Opening one advances the shop.'},
+  {title:'Standard Pack',result:'Cards, enhancements, editions and seals each follow continuous queues. These are separate from playing cards in the shop from Magic Trick.'}
+ ]],
+ ['Card creators',[
+  {title:'Tarot makers',vanilla:'Creators have separate lists.',
+   order:'Purple Seal, 8 Ball, Hallucination, Superposition, Vagabond, Cartomancer and The Emperor use the shop Tarot queue.',
+   result:'Vagabond made two Tarots. Your shop now offers the third while your rival is still on the first.',
+   example:()=>sequence('Shop Tarots',tarots,{0:'Made · rival next',1:'Made',2:'You next'},[0,1])},
+  {title:'Planets & Spectrals',result:'Blue Seal and The High Priestess draw from the shop Planet queue. Séance and Sixth Sense use the shop Spectral queue.'},
+  {title:'Riff-Raff, Wraith & Soul',result:'Riff-Raff draws Common Jokers, Wraith draws Rare Jokers and The Soul draws from a Legendary queue.'},
+  {title:'Judgement',result:'Judgement shares the shop rarity queue until Black Stake, when it gets its own. It still uses the Joker queues and never adds a sticker.'},
+  {title:'Hallucination',vanilla:'The chance to trigger rolls per ante.',
+   order:'One sequence of trigger rolls lasts the whole game.',
+   result:'This doesn’t apply to every chance Joker. 8 Ball, Business Card, Gros Michel, Space Joker and Cavendish keep their usual rolls.'}
+ ]],
+ ['Picks and draws',[
+  {title:'Pick one of yours',vanilla:'A random target can depend on where you put your cards.',
+   order:'Effects such as Madness, Ankh and Invisible Joker pick by card identity rather than position.',
+   result:'Rearranging the same Jokers doesn’t save 8 Ball from Madness.',
+   example:()=>sequence('You',['Madness','8 Ball','Castle','Riff-Raff'],{1:'Destroyed'})+sequence('Nemesis',['Castle','Riff-Raff','Madness','8 Ball'],{3:'Destroyed'})},
+  {title:'The Idol',vanilla:'The pick depends on deck order.',
+   order:'Candidates are sorted consistently and weighted by the number of copies you own.',
+   result:'Identical decks get the same target. This also applies in MLBa.'},
+  {title:'Mail-In Rebate',vanilla:'A random card determines the rank.',
+   order:'Ranks are sorted and weighted by how many you hold.',
+   result:'Decks with the same rank counts get the same target rank.'},
+  {title:'Deck draws',vanilla:'The shuffle uses card positions and the ante.',
+   order:'Each blind gets a seed. Suit and rank determine a card’s place.',
+   result:'Identical decks draw alike. Changing one card preserves the relative order of the others.',
+   example:()=>sequence('You',['K♠','7♥','A♦','3♣','9♠'])+sequence('Nemesis',['K♠','7♥','A♦','Q♣','9♠'],{3:'Changed'})},
+  {title:'Boss Blinds',vanilla:'The game favours bosses you’ve seen least.',
+   order:'Each ante picks from its full list of eligible bosses.',
+   result:'Earlier bosses and rerolls don’t decide the next ante’s boss.'},
+  {title:'Seals',result:'Seal rolls use game-long queues. A guaranteed seal from Certificate doesn’t consume a random seal roll.'}
+ ]],
+ ['Not The Order',[
+  {title:'Golden Ticket',result:'The Uncommon rarity, $6 payout and lack of a Gold Card requirement are Expanded changes. They don’t depend on The Order.'},
+  {title:'Glass & Hanging Chad',result:'The Glass Card multiplier, Hanging Chad changes and Justice ban come from the ruleset’s card balance.'},
+  {title:'Bloodstone',result:'The fixed PvP Blind pattern is a ruleset change. It can apply even with The Order turned off.'},
+  {title:'To Do List & Orbital Tag',result:'The fix that keeps the selected hand consistent applies in multiplayer regardless of The Order.'},
+  {title:'Decks',result:'The Order changes how cards are drawn, not the starting decks themselves.'}
+ ]]
+]
+function orderPage(){
+ const topics=orderGuide[chapter][1],entry=topics[topic]
+ const line=(name,colour,text)=>text?`<p><b class="${colour}">${name}</b>${text}</p>`:''
+ return `<div class="bookgrid">
+  <div class="otabs">${orderGuide.map(([name],i)=>B(name,()=>selectChapter(i),i===chapter?'on':'')).join('')}</div>
+  <div class="otabs topics">${topics.map((item,i)=>B(item.title,()=>topic=i,i===topic?'on':'')).join('')}</div>
+  <div class="inset lesson"><h2 class="g">${entry.title}</h2>
+   ${line('Vanilla','mu',entry.vanilla)}${line('The Order','bl',entry.order)}${line('For you','gr',entry.result)}
+   ${entry.example?`<div class="example">${entry.example()}</div>`:''}</div>
+ </div>`
+}
+function rulebook(){
+ if(!after)return page==='almanac'?almanac():`<div class="modal book"><h1>THE ORDER</h1>${orderPage()}${B('Back',back,'orange back')}</div>`
+ const sections={book:'Rulesets',order:'The Order',almanac:'Almanac'}
+ const nav=Object.entries(sections).map(([id,title])=>B(title,()=>{page=id;if(id==='order')selectChapter(0)},page===id?'red':'slate')).join('')
+ const content=page==='order'?orderPage():page==='almanac'?almanac():
+  `<div class="inset booklist"><div class="bookrow mu"><span>Ruleset</span><span>How it plays</span><span>The Order · default</span></div>
+   ${rules.map(k=>`<div class="bookrow">${lp('Ruleset',k)}<div>${descriptions[k]} ${k==='Almanac'?B('How to play',()=>page='almanac','orange booklink'):''}</div>
+    ${B(orderOptions(k)[0]+' ›',()=>{selectChapter(0);page='order'},'slate')}</div>`).join('')}</div>`
+ return `<div class="modal book"><div class="booknav"><h1>RULEBOOK</h1>${nav}</div>${content}${B('Back',back,'orange back')}</div>`
 }
 function almanac(){
- const fromRoom=historyStack.at(-1)==='room'
+ const source=historyStack.at(-1)?.page
+ const fromRoom=source==='room'
  const how=`<div class="how">${alm(170)}<div class="inset">
   <div><h3>Before the run</h3><p>Draft a <span class="g">stake</span> together. Both players start with the <span class="g">Almanac Deck</span>.</p></div>
   <div><h3>Antes 2, 3, 5 & 7</h3><p>Choose one of <span class="bl">three decks</span>. Keep its effects alongside your earlier picks.</p></div>
   <div><h3>From Ante 3</h3><p>Before each PvP blind, each player picks a <span class="r">boss effect</span> in secret. <span class="r">Both</span> effects apply to <span class="r">both</span> players.</p></div></div></div>`
- const btns=!after?'':fromRoom?B('Use in this lobby',()=>{selectRule('Almanac');back()},'green" style="font-size:26px;padding:12px 30px',people>2):
+ const btns=!after||!['home','online','room'].includes(source)?'':fromRoom?B('Use in this lobby',()=>{selectRule('Almanac');back()},'green" style="font-size:26px;padding:12px 30px',people>2):
   B('FIND OPPONENT',()=>search('Almanac · Skill matched · No ladder'),'blue" style="font-size:26px;padding:12px 24px',people!==1)+B('HOST 1v1',()=>{create();selectRule('Almanac')},'green" style="font-size:26px;padding:12px 24px',people>2)
- return `<div class="modal" style="width:900px"><h1 class="g" style="font-size:48px">Almanac ${after?'<span class="sticker" style="font-size:20px">NEW!</span>':''}</h1><p class="lead">Your deck grows. The rules get worse.</p>${how}
- ${after?`<div class="foot" style="color:#c9d3d6">Online: own skill rating for matchmaking. No leaderboard points.${people>2?' Needs exactly two players.':''}</div><div class="row">${btns}</div>`:'<div class="foot">Preview. Almanac is not playable yet.</div>'}${B('Back',back,'orange back')}</div>`
+ const content=`<h1 class="g" style="font-size:48px">Almanac ${after?'<span class="sticker" style="font-size:20px">NEW!</span>':''}</h1><p class="lead">Your deck grows. The rules get worse.</p>${how}
+ ${after?`<div class="foot" style="color:#c9d3d6">Online: own skill rating for matchmaking. No leaderboard points.${people>2?' Needs exactly two players.':''}</div>${btns?`<div class="row">${btns}</div>`:''}`:'<div class="foot">Preview. Almanac is not playable yet.</div>'}`
+ return after?content:`<div class="modal" style="width:900px">${content}${B('Back',back,'orange back')}</div>`
 }
 function searching(){
  const s=Math.floor((Date.now()-searchStart)/1000)
@@ -637,7 +826,7 @@ function modal(p){
  case 'friends':return friends()
  case 'accept':return accept()
  case 'browse':return browse()
- case 'almanac':return almanac()
+ case 'book':case 'order':case 'almanac':return rulebook()
  case 'search':return searching()
  }
 }
@@ -662,6 +851,8 @@ const tips={
  browse:()=>people>1?'One remaining seat won’t fit the whole lobby.':'Choose an open game to join.',
  accept:()=>'Untick anything you won’t play. The demo opponent accepts your first choice.',
  online:()=>'Almanac matches by skill without a public ladder.',
+ book:()=>'Compare ruleset defaults. Open The Order or Almanac for a guide, then go Back to resume.',
+ order:()=>'Advance each player separately. The Order guide is adapted from qcom’s proposal.',
  ranked:()=>'Five independent ladders and an Almanac preview.',casual:()=>'Four queues. Ruleset voting happens after matching in the first three.',
  almanac:a=>a?'The featured game gets a launch window. It stays available privately afterwards.':'Today: a preview card in Ranked.',
  options:a=>a?'In All settings, lock a ruleset and hit Random. Go back to see what changed.':'Only the ruleset cycles. Major League is not in this picker.',
@@ -676,7 +867,7 @@ function render(){
  const m=isModal(page)
  let html=''
  if(m){
-  const under=[...historyStack].reverse().find(p=>!isModal(p))
+  const under=[...historyStack].reverse().find(s=>!isModal(s.page))?.page
   if(under)html+=`<div class="under" inert>${scene(under)}</div>`
   html+='<div class="dim"></div>'
  }
@@ -705,6 +896,7 @@ function jump(){
  if(target==='options')go('room')
  if(target==='guestopts')go('guest')
  if(target==='boards'&&after)go('online')
+ if(target==='book'&&!after){go('ranked');return render()}
  if(target!=='home')go(!after&&target==='online'?'ranked':!after&&target==='friends'?'join':target)
  render()
 }
