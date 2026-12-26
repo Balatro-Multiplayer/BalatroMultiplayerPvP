@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PvP — Play menu study</title>
+<style>
+@font-face{font-family:m6x11;src:url(m6x11plus.ttf)}
+*{box-sizing:border-box}
+b,strong,h1,h2,h3{font-weight:normal}
+body{margin:0;background:#101618;color:#dfe6e6;font:14px system-ui}
+.chrome{max-width:1280px;margin:auto;padding:10px 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chrome .title{margin-right:auto;font:20px m6x11;letter-spacing:.03em}
+.concept{max-width:1280px;margin:0 auto 8px;padding:0 4px;color:#aebdc6;font:12px/1.4 system-ui}
+.chrome nav{display:flex;padding:3px;background:#1b2427;border-radius:8px}
+.chrome button,.chrome select{font:13px system-ui;color:#dfe6e6;border:none;border-radius:6px;padding:7px 12px;cursor:pointer;background:#25313a}
+.chrome nav button{background:none;color:#9fb0b4}
+.chrome nav [aria-pressed=true]{background:#3F4F54;color:#fff}
+.chrome button:focus-visible,.chrome select:focus-visible,.b:focus-visible{outline:3px solid #ffd25c;outline-offset:3px}
+#view,.demo{max-width:min(1280px,calc((100vh - 155px)*1.6))}
+#view{position:relative;margin:auto;aspect-ratio:16/10;overflow:hidden;background:#182326;border-radius:10px}
+#stage{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;font:20px/1.08 m6x11;color:#fff;text-shadow:0 2px 0 #0000004d;-webkit-font-smoothing:none;user-select:none}
+#bg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;transition:filter .3s}
+#bg.dark{filter:grayscale(1) brightness(.32) contrast(1.2)}
+.demo{margin:8px auto 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px dashed #4c5d63;border-radius:8px;min-height:44px}
+.demo>span:first-child{font:11px system-ui;letter-spacing:.12em;color:#7f9297;margin-right:4px}
+.demo button{font:13px system-ui;color:#dfe6e6;background:#25313a;border:1px solid #4c5d63;border-radius:6px;padding:6px 10px;cursor:pointer}
+.demo #note{flex:1 1 320px;color:#aebdc6;font-size:13px;line-height:1.45}
+.demo #note strong{color:#fff;font-weight:600}
+footer{max-width:1280px;margin:auto;padding:8px 4px 18px;font-size:12px;color:#7f9297;line-height:1.5}
+
+/* game primitives */
+.b{--c:#545454;--l:color-mix(in srgb,var(--c),#000 34%);font:inherit;line-height:1;color:#fff;text-shadow:inherit;border:0;border-radius:10px;background:var(--c);box-shadow:0 5px 0 var(--l);padding:8px 12px;cursor:pointer;transition:transform .07s,filter .07s,box-shadow .07s}
+.b:hover:enabled{transform:translateY(-2px) rotate(-.6deg);filter:brightness(1.08)}
+.b:active:enabled{transform:translateY(4px);box-shadow:0 1px 0 var(--l)}
+.b:disabled{--c:#545454;color:#7b7b7b;text-shadow:none;cursor:default}
+.b small{display:block;font-size:15px;margin-top:6px;opacity:.9}
+.blue{--c:#4091F7}.teal{--c:#55B3AF}.orange{--c:#F19D38}.red{--c:#EC5A4B}.green{--c:#61BA8A}.purple{--c:#755798}.grey{--c:#545454}.gold{--c:#D9992E}.slate{--c:#5b6d72}
+.inset{background:#212B2D;border-radius:10px}
+.deep{background:#192325;border-radius:8px}
+.at{position:absolute;left:50%;translate:-50% 0}
+.chip{display:block;flex:none;width:var(--s);height:var(--s);margin:0 auto;background:url(../../assets/1x/game_mode_chips.png) 0 calc(var(--r)*var(--s)*-1)/calc(var(--s)*21) calc(var(--s)*11);image-rendering:pixelated}
+.alm{display:block;flex:none;width:var(--w,48px);aspect-ratio:71/95;background:url(../../assets/1x/almanac_back.png) center/contain;image-rendering:pixelated;rotate:6deg;margin:auto;filter:drop-shadow(0 4px 0 #0005)}
+.pill{background:var(--pg);border:3px solid var(--pb);border-radius:10px;min-height:60px;display:grid;place-items:center;text-align:center;font-size:21px;padding:4px 6px;box-shadow:0 4px 0 #0000002e}
+.g{color:#E2BC5A}.o{color:#F19D38}.r{color:#EC5A4B}.bl{color:#4fa6ff}.gr{color:#61BA8A}.mu{color:#9aa7aa}
+.ico{display:inline-block;vertical-align:-3px;image-rendering:pixelated}
+.enter{animation:pop .22s cubic-bezier(.3,1.5,.6,1)}
+@keyframes pop{from{transform:translateY(26px) scale(.97);opacity:0}}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}.b{transition:none}}
+
+/* top-left widget, as in game */
+.widget{position:absolute;left:58px;top:78px;width:148px;background:#B97385;border-radius:12px;padding:6px 8px 4px;box-shadow:0 5px 0 #7c4b58;text-align:center;display:grid;gap:7px;font-size:19px;z-index:3}
+.widget .name{background:#748285;border-radius:8px;padding:12px 4px;box-shadow:0 4px 0 #505b5e}
+.widget .b{font-size:20px;padding:7px}
+.widget small{font-size:14px;padding-bottom:2px}
+
+/* logo */
+.logo{position:absolute;left:50%;translate:-50% 0;image-rendering:pixelated;pointer-events:none}
+
+/* main menu bar */
+.bar{position:absolute;left:50%;translate:-50% 0;bottom:70px;display:flex;gap:10px;padding:10px;background:#3F4F54;border-radius:14px;box-shadow:0 6px 0 #2b373a;height:124px;align-items:stretch}
+.bar>.b{font-size:42px;min-width:200px}
+.bar>.b.mid{font-size:30px;min-width:150px}
+.bar>.b.hero{font-size:40px;min-width:300px}
+.cluster{display:flex;gap:8px;background:#212B2D;border-radius:10px;padding:6px 8px 10px 4px}
+.vl{writing-mode:vertical-rl;rotate:180deg;font-size:15px;align-self:center;letter-spacing:.03em}
+.col{display:grid;gap:10px;min-width:200px}
+.col .b{font-size:26px;padding:4px 8px}
+.bar .col{min-width:170px}.bar .col .b{font-size:28px}
+.news{position:absolute;left:50%;translate:-50% 0;bottom:220px;display:flex;gap:14px;align-items:center;background:#212B2De8;border:3px solid #e8a23a;border-radius:12px;padding:8px 12px 10px 16px;box-shadow:0 5px 0 #0005}
+.news .t{font-size:26px}.news .t small{display:block;font-size:16px;color:#c9d3d6;margin-top:4px}
+.news .b{font-size:20px}
+.sticker{display:inline-block;background:#EC5A4B;border-radius:6px;padding:3px 6px 2px;font-size:15px;rotate:-6deg;box-shadow:0 3px 0 #9c362b}
+
+/* tall mode cards (create / ranked / casual / practice) */
+.tabs{position:absolute;left:50%;translate:-50% 0;top:252px;display:flex;gap:18px}
+.tabs .b{width:200px;font-size:28px;padding:7px}
+.cards{position:absolute;left:50%;translate:-50% 0;top:320px;bottom:-26px;display:flex;gap:18px}
+.card{width:152px;height:100%;background:#303D40;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:8px;box-shadow:inset 0 0 0 3px #283336}
+.card>.b{font-size:22px;padding:6px}
+.card .alm{margin:4px auto}
+.desc{background:#212B2D;border-radius:10px;padding:8px 6px;min-height:72px;display:grid;place-items:center;text-align:center;font-size:19px}
+.stats{background:#212B2D;border-radius:10px;padding:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat{background:#192325;border-radius:8px;padding:5px 2px 3px;text-align:center;font-size:14px}
+.stat b{display:block;font-size:30px;color:#F19D38;margin-top:2px}
+
+/* horizontal format cards (After: Play Online) */
+.sect{position:absolute;left:90px;display:flex;gap:20px;align-items:center;font-size:17px;color:#d5dddf;letter-spacing:.06em}
+.sect span{background:#212B2Df0;border-radius:8px;padding:5px 14px 4px}
+.fmts{position:absolute;left:50%;translate:-50% 0;display:flex;gap:20px}
+.fmt{position:relative;width:540px;height:164px;display:grid;grid-template-columns:132px 1fr 140px;gap:10px;background:#303D40;border-radius:12px;padding:10px;box-shadow:inset 0 0 0 3px #283336,0 5px 0 #0004}
+.fmt .fl{display:flex;flex-direction:column;gap:8px;justify-content:space-between}
+.fmt .pill{min-height:48px;font-size:22px}
+.fmt .fm{display:flex;flex-direction:column;gap:8px}
+.fmt .desc{min-height:0;flex:1;font-size:19px}
+.fmt .stats{grid-template-columns:repeat(3,1fr);padding:5px}
+.fmt .stat b{font-size:22px}
+.fmt .fr{display:flex;flex-direction:column;gap:10px;justify-content:center}
+.fmt .fr .b{font-size:24px;padding:10px 6px}
+.fmt .fr .b.sm{font-size:18px;padding:7px 6px}
+.fmt .sticker{position:absolute;top:-10px;right:-8px;font-size:17px}
+.fmt.world{box-shadow:inset 0 0 0 3px #4fa082,0 5px 0 #0004}
+.fmt.featured{box-shadow:inset 0 0 0 3px #e8a23a,0 5px 0 #0004;background:#3a3a2f}
+
+/* lobby */
+.plate{position:absolute;left:50%;translate:-50% 0;top:148px;background:#212B2De8;border-radius:12px;padding:8px 18px 7px;font-size:24px;display:flex;gap:14px;align-items:center;box-shadow:0 4px 0 #0004}
+.plate b{font-size:34px;letter-spacing:.12em}
+.seats{position:absolute;left:50%;translate:-50% 0;display:flex;gap:12px;padding:10px;background:#212B2Dd8;border-radius:12px}
+.pc{width:118px;height:158px;border-radius:9px;background:#f6f4ee;box-shadow:0 5px 0 #b3b9b8;color:#3a4446;text-shadow:none;display:grid;grid-template-rows:auto 1fr auto;padding:8px 4px 6px;text-align:center;font-size:20px}
+.pc i{font-style:normal;font-size:64px;line-height:1;align-self:center;font-family:Georgia,serif}
+.pc.red i{color:#EC5A4B}
+.pc small{font-size:14px;color:#7d8789}
+.cb{width:118px;height:158px;border-radius:9px;background:url(../../assets/1x/decks.png) -236.6px -158.3px/591.7px 316.7px;image-rendering:pixelated;box-shadow:0 5px 0 #0005}
+.lps{position:absolute;left:50%;translate:-50% 0;display:flex;gap:10px;align-items:center}
+.lp{white-space:nowrap;display:flex;align-items:center;gap:8px;background:var(--pg);border:3px solid var(--pb);border-radius:12px;padding:4px 16px 5px 6px;box-shadow:0 4px 0 #0004;font-size:30px;text-align:left;color:#fff}
+.lp small{display:block;font-size:15px;margin-bottom:2px}
+button.lp{font:inherit;font-size:30px;text-shadow:inherit;cursor:pointer}
+button.lp:hover{filter:brightness(1.12)}
+.lps button.lp::after{content:'›';margin-left:8px;color:var(--pb);font-size:36px}
+.lps button.lp:focus-visible{outline:3px solid #ffd25c;outline-offset:3px}
+.tagline{position:absolute;left:50%;translate:-50% 0;font-size:15px;color:#a5b1b4;border:2px solid #5b6a6e;border-radius:8px;padding:3px 8px 2px;background:#212B2Dc0;text-shadow:none}
+.subrow{position:absolute;left:50%;translate:-50% 0;display:flex;gap:10px}
+.subrow .b{font-size:20px;padding:8px 14px}
+
+/* modal */
+.under{position:absolute;inset:0}
+.dim{position:absolute;inset:0;background:#3a4a50;opacity:.62;mix-blend-mode:normal;backdrop-filter:grayscale(.75)}
+.modal{position:absolute;left:50%;top:50%;translate:-50% -50%;background:#3F4F54;border:4px solid #BDC4D3;border-radius:16px;padding:22px 22px 18px;box-shadow:0 8px 0 #1b2427aa;display:flex;flex-direction:column;gap:14px;z-index:4}
+.modal h1{margin:0;text-align:center;font-size:40px}
+.modal .lead{text-align:center;font-size:20px;color:#d7dfe1}
+.modal .back{width:100%;font-size:32px;padding:6px}
+.foot{text-align:center;font-size:15px;color:#7b878a;text-shadow:none}
+.row{display:flex;gap:12px;justify-content:center;align-items:stretch}
+
+/* lobby options */
+.oh{display:flex;align-items:center;gap:8px}
+.oh .sp{margin-left:auto}
+.arr{width:30px;height:62px;padding:0;font-size:26px}
+.oh .lp{font-size:24px;white-space:nowrap;padding-right:12px}.oh .lp .chip{--s:40px!important}
+.oh .b.big{font-size:22px;padding:12px 12px;white-space:nowrap}
+.ob{display:grid;grid-template-columns:200px 1fr 300px;gap:12px;min-height:372px}
+.otabs{display:flex;flex-direction:column;gap:8px}
+.otabs .b{font-size:26px;text-align:left;padding:7px 10px;--c:#212B2D;box-shadow:0 4px 0 #161d1f}
+.otabs .b.on{--c:#EC5A4B}
+.otabs hr{border:0;height:2px;background:#5b6a6e;margin:6px 2px;width:auto}
+.otabs .b.ft{font-size:22px;display:flex;align-items:center;gap:10px}.otabs .ft .alm,.otabs .ft .chip{margin:0;rotate:0deg}
+.olist{padding:8px;display:flex;flex-direction:column;gap:6px}
+.opt{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-size:27px}
+.opt:first-child{background:#3F4F54}
+.opt>span{margin-right:auto}
+.step{display:flex;gap:6px;align-items:center}
+.step .b{height:40px}
+.step .a{width:28px;padding:0;font-size:20px}
+.step .v{width:150px;font-size:23px}
+.lockb{width:44px;height:40px;padding:0;display:grid;place-items:center}
+.odesc{padding:14px;display:flex;flex-direction:column;gap:10px;font-size:20px}
+.odesc h3{margin:0;font-size:34px}
+.odesc p{margin:0;font-size:19px;line-height:1.2;color:#e8eeee}
+
+/* leaderboard */
+.ltabs{display:flex;gap:10px}
+.ltabs .b{flex:1;font-size:24px;padding:7px 6px;--c:#516266;box-shadow:0 4px 0 #34403f}
+.ltabs .b.on{--c:#EC5A4B}
+.lb{display:grid;gap:7px;justify-items:center}
+.lr{display:grid;grid-template-columns:46px 200px 66px 120px 36px 36px;gap:4px;align-items:center;background:#A5ACB8;border-radius:8px;padding:3px;font-size:20px;text-align:center}
+.lr.h{background:none;color:#7b878a;font-size:16px;text-shadow:none}
+.lr .p{border-radius:7px;padding:4px 2px 3px}
+.lr .c{border-radius:50%;width:32px;height:32px;display:grid;place-items:center;font-size:18px}
+
+/* lists */
+.list{display:grid;gap:8px}
+.li{display:grid;grid-template-columns:150px 200px 1fr 90px 150px;gap:12px;align-items:center;background:#212B2D;border-radius:10px;padding:8px 10px;font-size:22px}
+.li .pill{min-height:42px;font-size:19px}
+.li .b{font-size:20px;padding:9px}
+.li .n{color:#E2BC5A;font-size:26px;text-align:center}
+
+/* match found */
+.mf{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px}
+.mf h1{margin:0;font-size:92px;color:#E2BC5A;text-shadow:0 6px 0 #6b5422;letter-spacing:.02em}
+.vs{display:flex;align-items:center;gap:70px}
+.vs>b{font-size:76px;color:#EC5A4B;text-shadow:0 5px 0 #7b2b25}
+.pcard{width:190px;background:#fff;border-radius:10px;box-shadow:0 6px 0 #9aa3a3;color:#3a4446;text-shadow:none;padding:10px;text-align:center;font-size:26px;display:grid;gap:8px;justify-items:center}
+.pcard .pc{box-shadow:none;border:3px solid #e5e2da;width:96px;height:128px;font-size:16px}
+.pcard .pc i{font-size:48px}
+.pcard small{font-size:18px;color:#9aa3a3}
+.mf p{margin:0;font-size:26px}
+.pills{display:flex;gap:10px}
+.pills .pill{min-height:0;padding:6px 14px;font-size:22px}
+
+input.code{font:inherit;font-size:54px;letter-spacing:.3em;text-align:center;width:360px;background:#192325;color:#fff;border:3px solid #5b6a6e;border-radius:10px;padding:10px 0 6px 18px;text-transform:uppercase;text-shadow:inherit;caret-color:#F19D38;margin:auto}
+input.code:focus{outline:none;border-color:#F19D38}
+.toggle{width:190px;display:flex;flex-direction:column;gap:10px;background:#303D40;border-radius:12px;padding:10px;box-shadow:inset 0 0 0 3px #283336}
+.toggle.on{box-shadow:inset 0 0 0 3px #61BA8A}
+.toggle .desc{min-height:64px;font-size:17px;flex:1}
+.toggle .b{font-size:20px;padding:9px 6px}
+.how{display:grid;grid-template-columns:200px 1fr;gap:18px;align-items:center}
+.how .inset{padding:14px 16px;display:grid;gap:12px}
+.how h3{margin:0;font-size:24px;color:#F19D38}
+.how p{margin:2px 0 0;font-size:19px;line-height:1.2}
+.spin{display:flex;gap:10px;justify-content:center;height:110px;align-items:center}
+.spin .cb{width:71px;height:95px;background-size:355px 190px;background-position:-142px -95px;animation:flip 1.1s infinite ease-in-out}
+.spin .cb:nth-child(2){animation-delay:.18s}.spin .cb:nth-child(3){animation-delay:.36s}
+@keyframes flip{50%{transform:translateY(-14px) rotate(-5deg)}}
+.proposal :is(.widget small,.lp small,.news small,.vl,.stat,.tagline,.foot,.lr.h,.sect,.toggle .desc,.fmt .sticker,.pc small){font-size:18px}
+.proposal :is(.mu,.foot,.tagline,.lr.h){color:#d7e1e4}
+.proposal :is(.pc small,.pcard small){color:#505e62}
+.proposal .fmt{grid-template-columns:122px 1fr 132px}
+.proposal .fmt .stats{gap:3px}
+.proposal .fmt .stat{white-space:nowrap}
+.proposal .bar .hero{white-space:nowrap}
+.invite{width:118px;height:158px;font-size:24px;border:2px dashed #b6dadd}
+.invite b{display:block;font-size:48px}
+.setup{width:850px}
+.setup .row>.b{flex:1;font-size:26px;padding:14px}
+.setup .inset{padding:16px;display:grid;gap:10px}
+.setup .choice{display:grid;grid-template-columns:190px 1fr;align-items:center;text-align:left;gap:16px;padding:12px}
+.choice span{font-size:19px}
+.changes{display:flex;justify-content:space-between;gap:16px}
+.proposal .opt{display:grid;grid-template-columns:1fr auto auto;font-size:23px;padding:8px;gap:5px}
+.proposal .opt small{display:block;font-size:18px;color:#d7e1e4;margin-top:4px}
+.proposal .ob{grid-template-columns:180px 1fr 250px}
+.proposal .olist{max-height:490px;overflow:auto}
+.proposal .setup .inset{max-height:440px;overflow:auto}
+.proposal .fmt .stat{padding-inline:0}
+.proposal .fmt .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.proposal .step .v{width:120px}
+.proposal .opt:first-child{background:none}
+.proposal .opt:focus-within,.proposal .opt:hover{background:#3F4F54}
+.proposal .odesc{overflow:auto;max-height:440px}
+.proposal .otabs .b{font-size:23px}
+.proposal .b:disabled{color:#c6ced1}
+</style>
+
+<div class="chrome">
+ <span class="title">PvP · Play menu study</span>
+ <nav aria-label="Compare designs"><button id="before">Today</button><button id="next">Next</button></nav>
+ <select aria-label="Compare a journey" id="journey">
+  <option>Home</option><option>Host a 1v1</option><option>Join by code</option><option>Find an opponent</option>
+  <option>Choose unranked rules</option><option>Four friends</option><option>Find two more</option>
+  <option>Play Almanac</option><option>Smallworld Ranked</option><option>Tournament practice</option>
+  <option>Random game & locks</option><option>Weekly recipe</option>
+ </select>
+ <select aria-label="Jump to screen" id="jump">
+  <option value="">Screen…</option><option value="home">Main menu</option><option value="friends">Play with Friends</option>
+  <option value="room">Host lobby</option><option value="guest">Guest lobby</option><option value="options">Game setup</option>
+  <option value="guestopts">Guest settings</option><option value="online">Matchmaking</option><option value="boards">Leaderboard</option>
+  <option value="practice">Practice</option><option value="almanac">Almanac</option>
+ </select>
+ <button id="reset">Reset</button>
+</div>
+<p class="concept">Navigation concept. Matchmaking options are illustrative; no changes to existing queues or ladders have been decided.</p>
+<div id="view"><div id="stage"><canvas id="bg" aria-hidden="true"></canvas><div id="screen"></div></div></div>
+<div class="demo"><span>DEMO</span><span id="sim"></span><span id="note"></span></div>
+<footer>Font: m6x11plus by Daniel Linssen.</footer>
+
+<script>
+const $=id=>document.getElementById(id)
+
+/* ---------- swirl background (the game's red/blue menu shader, approximated) ---------- */
+const cv=$('bg'),cx=cv.getContext('2d'),W=320,H=200
+cv.width=W;cv.height=H
+const im=cx.createImageData(W,H),px=im.data
+const RED=[[30,30,34],[112,40,38],[196,70,60],[228,98,84],[246,168,150],[255,228,220]]
+const BLU=[[18,30,52],[28,74,150],[44,116,210],[74,150,238],[150,206,255],[230,246,255]]
+const ramp=(p,t)=>{t=Math.max(0,Math.min(.9999,t))*(p.length-1);const i=t|0,f=t-i,a=p[i],b=p[i+1];return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
+function paint(t){
+ let k=0
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const nx=(x-W*.5)/H*2.2,ny=(y-H*.5)/H*2.2,r=Math.hypot(nx,ny)
+  const a=Math.atan2(ny,nx)+2.4/(r+.45)+t*.05
+  const u=r*Math.cos(a)*2.6,v=r*Math.sin(a)*2.6
+  const w=Math.sin(u*1.4+Math.sin(v*2.2+t*.21)*1.3)+Math.sin(v*1.2+Math.cos(u*1.6-t*.17)*1.5)
+  const band=.5+.5*Math.sin(w*2.3)
+  const hi=Math.pow(Math.max(0,Math.sin(w*6.2+1)),22)
+  const tone=.12+band*.68+hi*.2
+  const blue=Math.min(1,Math.max(0,(.9-r+.3*Math.sin(w*1.3+.6))*2.4))
+  const R=ramp(RED,tone),Bc=ramp(BLU,tone)
+  px[k++]=R[0]+(Bc[0]-R[0])*blue;px[k++]=R[1]+(Bc[1]-R[1])*blue;px[k++]=R[2]+(Bc[2]-R[2])*blue;px[k++]=255
+ }
+ cx.putImageData(im,0,0)
+}
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+let t0=performance.now(),lastPaint=0
+function tick(now){
+ if(now-lastPaint>70){paint((now-t0)/1000);lastPaint=now}
+ if(!still)requestAnimationFrame(tick)
+}
+paint(0);if(!still)requestAnimationFrame(tick)
+
+/* ---------- scale the 1280×800 stage ---------- */
+const view=$('view'),stage=$('stage')
+new ResizeObserver(()=>stage.style.scale=view.clientWidth/1280).observe(view)
+
+/* ---------- data ---------- */
+const A='../../assets/1x/'
+const modes=['Head-to-Head','Battle Royale','Teams','Manhunt']
+const rules=['Expanded','Vanilla','Balanced','Smallworld','Major League','Almanac']
+const defaultUnranked=['Expanded','Vanilla','Balanced']
+const unrankedRules=[...defaultUnranked,'Major League']
+const stakes=['White','Red','Green','Black','Blue','Purple','Orange','Gold']
+const chips={'Head-to-Head':0,Nemesis:0,'Battle Royale':1,Teams:2,Smallworld:3,Vanilla:4,Balanced:5,Expanded:6,'Major League':7,'Smallworld Ranked':8,Manhunt:9,Party:10,Unranked:0,Weekly:10}
+const pal={Nemesis:['#372323','#7e2c2a'],'Head-to-Head':['#3a2222','#a3352f'],Unranked:['#3a2222','#a3352f'],'Battle Royale':['#21213C','#3b3b86'],Manhunt:['#371f1f','#8e2b26'],
+ Teams:['#5A442E','#f0913a'],Party:['#4d4620','#e6c13c'],Vanilla:['#2B4733','#4fa858'],Balanced:['#47341D','#c4682a'],Expanded:['#473447','#a45ea6'],
+ 'Major League':['#2A3A61','#3f6be0'],Smallworld:['#1F2B35','#2a3d5e'],'Smallworld Ranked':['#2C4641','#4fa082'],Almanac:['#5E4C1F','#e8a23a'],Weekly:['#3b2d52','#8f6ad0'],Ranked:['#473447','#a45ea6']}
+const descriptions={
+ 'Head-to-Head':'1v1 with a friend. At 3+, opponents rotate each ante.',
+ Nemesis:'Face a different Nemesis every ante','Battle Royale':'Free for all; bottom half lose',
+ Teams:'Team vs team; best score wins',Manhunt:'Hunters team up to stop a Runner',Party:'Queue Casual together',
+ Expanded:'Multiplayer Jokers, decks and reworks',Vanilla:'Original Balatro cards with PvP blinds',
+ Balanced:'Near-vanilla with a few reworks',Smallworld:'75% of cards are banned at random',
+ 'Major League':'Tournament rules · locked clock settings',Almanac:'Your deck grows. The rules get worse.',
+ Weekly:'By Acher0s · Start with Magic Trick. Shop and Standard Pack playing cards come in pairs.'
+}
+const short={'Major League':'MLBa',Smallworld:'Smallworld',Weekly:'Bing Bong'}
+const names=['You','Dave','Bims','Ari']
+const suits=['♠','♥','♣','♦']
+const handles=['ante_up','foilhound','plasma_pete','wee_joker','cavendish','mr_bones','blue_seal','hexed_hand','stuntman','glass_act']
+
+/* ---------- state ---------- */
+let after=true,page,historyStack,people,mode,rule,open,weekly,accepted,queue,game,backTo,actions
+let lives,stake,locks,shared=false,codeShown=false,optTab='Match',board,searchStart,lastPage
+let panel='',overrides={}
+const go=next=>{historyStack.push(page);page=next;panel=''}
+const back=()=>{
+ if(panel){panel='';return}
+ if(page==='room'&&after){people=1;codeShown=false}
+ page=historyStack.pop()||'home'
+}
+const home=()=>{page='home';historyStack=[];panel='';people=1}
+function host(){
+ shared=false;codeShown=false;optTab='Match';overrides={}
+ lives=4;stake='White';locks=new Set()
+ mode=after?'Head-to-Head':'Nemesis';rule='Expanded';open=weekly=false
+}
+function start(){
+ home();host();people=1;accepted=new Set(defaultUnranked)
+ const caseId=$('journey').selectedIndex
+ if([5,6].includes(caseId))people=caseId===5?4:2
+ if(caseId===6&&!after)go('party')
+ else if([5,6,9].includes(caseId))go('room')
+ else if(caseId===1)go(after?'room':'create')
+ else if(caseId===2)go(after?'friends':'join')
+ else if(caseId===3||caseId===8)go(after?'online':'ranked')
+ else if(caseId===4)go(after?'accept':'casual')
+ else if(caseId===7)go(after?'online':'ranked')
+ else if(caseId>=10){
+  go('room');go('options')
+  if(after&&caseId===10)panel='settings'
+  if(caseId===11&&after){selectRule('Expanded');weekly=true}
+ }
+ lastPage=null;render()
+}
+function selectRule(k){
+ if(rule!==k)overrides={}
+ rule=k;weekly=false
+ if(k==='Almanac'){mode='Head-to-Head';locks.delete('Stake')}
+}
+const pick=list=>list[Math.floor(Math.random()*list.length)]
+function roll(){
+ if(!locks.has('Ruleset'))selectRule(pick(rules.slice(0,4).filter(r=>r!==rule)))
+ if(!locks.has('Lives'))lives=pick([2,3,4,5,6].filter(n=>n!==lives))
+ if(!locks.has('Stake')&&rule!=='Almanac')stake=pick(stakes.filter(s=>s!==stake))
+}
+const create=()=>{host();go('room')}
+function search(label){queue=label;searchStart=Date.now();go('search')}
+function launch(label){game=label;backTo=page;go('result')}
+
+/* ---------- primitives ---------- */
+const act=f=>actions.push(f)-1
+const B=(text,f,cls='',dis=false)=>`<button class="b ${cls}" data-a="${act(f)}" ${dis?'disabled':''}>${text}</button>`
+const to=next=>()=>go(next)
+const chip=(k,s=68)=>`<i class="chip" style="--r:${chips[k]??6};--s:${s}px" aria-hidden="true"></i>`
+const alm=(w=48)=>`<i class="alm" style="--w:${w}px" aria-hidden="true"></i>`
+const pv=k=>{const [g,b]=pal[k]||pal.Expanded;return `--pg:${g};--pb:${b}`}
+const pill=(k,label=k,extra='')=>`<div class="pill" style="${pv(k)}" ${extra}>${label}</div>`
+const label=k=>short[k]||k
+const ICON={
+ lock:'<path d="M2 0h5v1h1v3h-2v-2h-3v2h-2v-3h1z"/><path d="M0 4h9v6h-9z"/><path fill="#0006" d="M4 6h1v2h-1z"/>',
+ open:'<path d="M2 0h5v1h1v1h-2v-1h-3v3h-2v-3h1z" transform="translate(0 -1)"/><path d="M0 4h9v6h-9z"/><path fill="#0006" d="M4 6h1v2h-1z"/>',
+ check:'<path d="M7 1h2v2h-1v1h-1v1h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1v-2h2v1h1v-1h1v-1h1v-1h1z"/>',
+ die:'<path d="M1 0h7v1h1v7h-1v1h-7v-1h-1v-7h1z"/><path fill="#755798" d="M2 2h1v1h-1zM6 2h1v1h-1zM4 4h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1z"/>'}
+const ico=(n,s=22,c='currentColor')=>`<svg class="ico" viewBox="0 -1 9 11" width="${s}" height="${s*11/9}" fill="${c}" shape-rendering="crispEdges" aria-hidden="true">${ICON[n]}</svg>`
+const stat=(l,v,c='')=>`<div class="stat">${l}<b class="${c}">${v}</b></div>`
+const isModal=p=>['options','modePicker','rulePicker','boards','join','accept','browse','almanac','friends','search','guestopts'].includes(p)
+const logo=(top,w)=>`<img class="logo" src="${A}pvp_title.png" alt="Player vs Player" style="top:${top}px;width:${w}px">`
+const pcard=(i,hostIdx=0,who=names[i])=>`<div class="pc ${i%2?'red':''}"><span>${who}</span><i>${suits[i%4]}</i><small>${i===hostIdx?'Host':'Ready'}</small></div>`
+const seats=(n,top,list=names.slice(0,people),invite='')=>`<div class="seats" style="top:${top}px">${Array.from({length:n},(_,i)=>i<list.length?pcard(i,0,list[i]):i===list.length&&invite?invite:'<div class="cb"></div>').join('')}</div>`
+const lp=(kind,k,text=k==='Weekly'?'Bing Bong':label(k),click)=>{const inner=`${k==='Almanac'?alm(34):chip(k,48)}<span><small>${kind}</small>${text}</span>`
+ return click?`<button class="lp" style="${pv(k)}" data-a="${act(click)}">${inner}</button>`:`<div class="lp" style="${pv(k)}">${inner}</div>`}
+
+/* ---------- screens ---------- */
+function menu(){
+ if(!after)return logo(118,733)+`<div class="bar">${B('FIND<br>GAME',to('ranked'),'blue')}${B('LEADER-<br>BOARD',to('boards'),'teal mid')}${B('PRACTICE',to('practice'),'orange mid')}
+  <div class="cluster"><span class="vl">JOIN LOBBY</span><div class="col">${B('BY CODE',to('join'),'red')}${B('FROM CLIPBOARD',to('join'),'purple')}</div></div>${B('CREATE<br>LOBBY',to('create'),'green')}</div>`
+ return logo(96,700)+`<div class="news">${alm(40)}<span class="t"><span class="sticker">NEW!</span> <span class="g">Almanac</span> is here<small>Featured 1v1 · online and in private games</small></span>${B('HOW TO PLAY',to('almanac'),'orange')}</div>
+ <div class="bar">${B('PLAY WITH FRIENDS',to('friends'),'green hero')}
+ ${B('MATCHMAKING',to('online'),'blue hero')}${B('PRACTICE',to('practice'),'orange mid')}</div>`
+}
+function card({head,f,cls='blue',dis=false,k,title,desc,stats='',foot=''}){
+ return `<div class="card">${B(head,f,cls,dis)}${pill(k,title)}${k==='Almanac'?alm(52):chip(k)}<div class="desc">${desc}</div>${stats?`<div class="stats">${stats}</div>`:''}${foot}</div>`
+}
+function picker(p){
+ const ranked=p==='ranked',creating=p==='create',group=historyStack.includes('party')
+ const order=ranked?['Vanilla','Balanced','Expanded','Major League','Smallworld','Almanac']:creating?['Nemesis','Battle Royale','Manhunt','Teams','Party']:['Nemesis','Battle Royale','Teams','Smallworld']
+ const tabs=creating||group?'':`<div class="tabs" style="top:${ranked||p==='casual'?250:268}px">${B('RANKED',()=>page='ranked',p==='ranked'?'red':'grey')}${B('CASUAL',()=>page='casual',p==='casual'?'blue':'grey')}</div>`
+ const live={Expanded:[1,30],'Battle Royale':[0,3]}
+ return logo(creating?20:6,creating?680:650)+tabs+`<div class="cards" style="top:${creating?330:300}px">`+order.map(k=>{
+  const preview=k==='Almanac'
+  const name=k==='Smallworld'?'Small World':label(k)
+  const desc=k==='Nemesis'&&!creating?'One Nemesis, head to head':k==='Expanded'?'Balanced plus more reworks and MP cards':k==='Major League'?'Follows the MLBa ruleset':descriptions[k]
+  const [q,g]=live[k]||[0,0]
+  const stats=creating?stat('Players',k==='Party'?'2-8':'2-16').replace('class="stat"','class="stat" style="grid-column:span 2"'):
+   (ranked&&!preview?stat('Rating','600')+stat('Placement','0/5'):'')+(preview?'':stat('In Queue',q)+stat('In Game',g))
+  const foot=preview?B('How to play<br>Almanac',to('almanac'),'orange'):['Balanced','Expanded','Smallworld','Nemesis','Battle Royale','Teams'].includes(k)&&!creating?B('Uses<br>The Order',()=>{},'blue'):''
+  return card({head:preview?'Coming Soon!':creating?'CREATE':'QUEUE',cls:creating?'orange':'blue',dis:preview||(group&&k==='Nemesis'),
+   f:()=>{if(!creating)return search(name+(ranked?' Ranked':' · Casual'));host();mode=k;go(k==='Party'?'party':'room')},
+   k:k==='Smallworld'&&ranked?'Smallworld Ranked':k,title:name+(ranked&&!preview?'<br>Ranked':creating&&k==='Nemesis'?'':''),desc,stats,foot})
+ }).join('')+'</div>'
+}
+function practice(){
+ return logo(6,650)+`<div class="cards" style="top:300px">`+['Balanced','Expanded','Vanilla','Smallworld'].map(k=>card({head:'START',cls:'green',f:()=>launch('Solo · '+k),k,title:k,desc:descriptions[k],stats:stat('Best','—')+stat('Runs','0')})).join('')+'</div>'
+}
+function online(){
+ const f=(o)=>`<div class="fmt ${o.cls||''}"><div class="fl">${pill(o.k,o.title)}${o.art||chip(o.k,56)}</div><div class="fm"><div class="desc">${o.desc}</div><div class="stats">${o.stats}</div></div><div class="fr">${o.btns}</div>${o.tag?`<span class="sticker">${o.tag}</span>`:''}</div>`
+ return logo(-14,400)+
+ `<div class="sect" style="top:256px"><span>THE MAIN GAME</span></div>
+ <div class="fmts" style="top:286px">${f({k:'Ranked',title:'Ranked',art:chip('Expanded',56),desc:'1v1 · Expanded',stats:stat('Rating','1432')+stat('In Queue','14')+stat('In Game','61'),btns:B('QUEUE',()=>search('Expanded Ranked'),'blue')})}
+ ${f({k:'Unranked',title:'Unranked',desc:`1v1 · No rating change<br><span class="mu" style="font-size:18px">${[...accepted].map(label).join(' · ')||'Choose a ruleset'}</span>`,stats:stat('Rulesets',accepted.size)+stat('In Queue','9')+stat('In Game','22'),btns:B('QUEUE',queueUnranked,'blue',!accepted.size)+B('RULESETS',to('accept'),'slate sm')})}</div>
+ <div class="sect" style="top:470px"><span>SPECIAL FORMATS</span></div>
+ <div class="fmts" style="top:500px">${f({k:'Smallworld Ranked',title:'Smallworld',cls:'world',tag:'RANKED',desc:'75% of cards banned at random',stats:stat('Rating','1182')+stat('In Queue','2')+stat('In Game','6'),btns:B('QUEUE',()=>search('Smallworld Ranked'),'blue')+B('STANDINGS',to('boards'),'teal sm')})}
+ ${f({k:'Almanac',title:'Almanac',cls:'featured',tag:'NEW · FEATURED',art:alm(42),desc:'Stack decks. Share boss effects.',stats:stat('Skill','Hidden')+stat('In Queue','5')+stat('In Game','18'),btns:B('QUEUE',()=>search('Almanac · Skill matched · No ladder'),'blue')+B('HOW TO PLAY',to('almanac'),'orange sm')})}</div>
+ <div class="at row" style="top:694px;white-space:nowrap">${B('BROWSE OPEN GAMES',to('browse'),'teal')}${B('LEADERBOARD',to('boards'),'slate')}</div>`
+}
+const queueUnranked=()=>search('Unranked · '+[...accepted].map(label).join(' / '))
+// Simulate copying without overwriting the reviewer's clipboard.
+function copyCode(){shared=true;codeShown=false}
+function lobbyBar(primary){
+ const deck=B(`${rule==='Almanac'?'Almanac':overrides.Deck||'Red'} Deck<br>${rule==='Almanac'?'Stake draft':stake+' Stake'}`,()=>{go('options');optTab='Decks & Seed';if(after)panel='settings'},'purple mid')
+ const code=after?`<div class="cluster"><span class="vl">INVITE</span><div class="col">${B(shared?'CODE COPIED!':'COPY CODE',copyCode,'blue')}${B(codeShown?'HIDE CODE':'REVEAL CODE',()=>codeShown=!codeShown,'purple')}</div></div>`
+  :`<div class="cluster"><span class="vl">LOBBY CODE</span><div class="col">${B(codeShown?'ABCDE':'VIEW CODE',()=>codeShown=!codeShown,'green')}${B('COPY CODE',()=>{},'purple')}</div></div>`
+ return `<div class="bar">${primary}${B(after?'GAME<br>SETUP':'LOBBY<br>OPTIONS',to('options'),'orange mid')}${deck}${code}${B('LEAVE<br>LOBBY',home,'red')}</div>`
+}
+function room(){
+ const invalid=rule==='Almanac'&&(people!==2||!['Nemesis','Head-to-Head'].includes(mode))
+ const startBtn=B(people<2?'START<br>GAME':invalid?'NEEDS<br>2 PLAYERS':'START<br>GAME',()=>launch(`${mode} · ${weekly?'Bing Bong':label(rule)}`),'green',people<2||invalid)
+ if(!after)return seats(4,300)+`<div class="lps" style="top:500px">${lp('Game Mode',mode)}${lp('Ruleset',rule)}</div><div class="tagline" style="top:578px">RULESET DEFAULTS</div>`+lobbyBar(startBtn)
+ const nSeats=mode==='Head-to-Head'?Math.min(4,people+(rule==='Almanac'&&people>=2?0:1)):4
+ const invite=B('<b>+</b>INVITE',copyCode,'slate invite')
+ const cur=weekly?'Weekly':rule
+ return `<div class="plate"><span class="mu">${open?'OPEN GAME':'PRIVATE GAME'}</span>${codeShown?'<b class="g">ABCDE</b>':''}</div>`+seats(nSeats,212,undefined,invite)+
+ `<div class="lps" style="top:408px">${lp('Game Mode',mode,mode,to('modePicker'))}${lp('Ruleset',cur,label(cur),to('rulePicker'))}</div>
+ <div class="tagline" style="top:486px">${lives} LIVES · ${rule==='Almanac'?'STAKE DRAFT':stake.toUpperCase()+' STAKE'}${locks.size?' · '+locks.size+' LOCKED':''}</div>
+ <div class="subrow" style="top:524px">${B(open?'MAKE PRIVATE':'LIST PUBLICLY',()=>open=!open,'slate')}${B('BROWSE GAMES',to('browse'),'teal')}${rule==='Almanac'?B('HOW TO PLAY',to('almanac'),'orange'):''}</div>`+lobbyBar(startBtn)
+}
+function guestRoom(hostName,list,m,r,readyLabel,readyF){
+ return `<div class="plate"><span class="mu">${hostName.toUpperCase()}'S GAME</span></div>`+seats(Math.max(4,list.length),212,list)+
+ `<div class="lps" style="top:408px">${lp('Game Mode',m)}${lp('Ruleset',r)}</div><div class="tagline" style="top:486px">HOST CONTROLS THE SETTINGS</div>`+
+ `<div class="bar">${B(readyLabel,readyF,'green')}${B('LOBBY<br>OPTIONS',to('guestopts'),'orange mid')}${B('LEAVE<br>LOBBY',back,'red')}</div>`
+}
+function partyBefore(){
+ return logo(6,560)+`<div class="plate" style="top:248px"><span class="mu">PARTY LOBBY</span><b class="g">ABCDE</b></div>`+seats(4,312)+
+ `<div class="tagline" style="top:512px">QUEUE CASUAL TOGETHER · NOT A PRIVATE GAME</div>`+
+ `<div class="bar">${B('FIND<br>GAME',()=>go('casual'),'blue',people<2)}<div class="cluster"><span class="vl">LOBBY CODE</span><div class="col">${B('VIEW CODE',()=>{},'green')}${B('COPY CODE',()=>{},'purple')}</div></div>${B('LEAVE<br>PARTY',home,'red')}</div>`
+}
+function result(){
+ const queued=backTo==='search'
+ const opp=queued?(game.includes('Almanac')||game.startsWith('Unranked')?['Opponent','Unranked']:['Opponent','Elo 1488']):null
+ const list=queued?[['You',game.includes('Ranked')?'Elo 1432':'You'],opp]:names.slice(0,Math.max(2,people)).map(n=>[n,n==='You'?'Host':'Player'])
+ const cards=list.map(([n,s],i)=>`<div class="pcard">${n}<div class="pc ${i%2?'red':''}"><span></span><i>${suits[i%4]}</i><span></span></div><small>${s}</small></div>`)
+ return `<div class="mf"><h1>${queued?'MATCH FOUND':'GAME STARTING'}</h1><div class="vs">${cards.length===2?cards[0]+'<b>VS</b>'+cards[1]:cards.join('')}</div><p>${game}</p><p class="mu" style="font-size:22px">Shuffling the deck…</p></div>`
+}
+function scene(p){
+ switch(p){
+ case 'home':return menu()
+ case 'create':case 'ranked':case 'casual':return picker(p)
+ case 'practice':return practice()
+ case 'online':return online()
+ case 'room':return room()
+ case 'guest':return guestRoom('Dave',['Dave','You'],after?'Head-to-Head':'Nemesis','Expanded','READY',()=>launch('1v1 against Dave · Expanded'))
+ case 'joined':{const [h,m,r]=game.split(' · ');return guestRoom(h,[h,...names.slice(0,people)],m,Object.keys(short).find(k=>short[k]===r)||r,'READY',()=>launch(game))}
+ case 'party':return partyBefore()
+ case 'result':return result()
+ }
+ return ''
+}
+
+/* ---------- modals ---------- */
+function setupChoices(kind,items,current,choose,ro){
+ return `<div class="modal setup"><h1>${kind}</h1>${items.map(k=>{
+  const unavailable=kind==='Game mode'&&rule==='Almanac'&&k!=='Head-to-Head'||k==='Almanac'&&people>2
+  return B(`<b>${k===current?'✓ ':''}${label(k)}</b><span>${descriptions[k]}</span>`,()=>{choose(k);back()},'choice '+(k===current?'green':'slate'),ro||unavailable)
+ }).join('')}${B('Back',back,'orange back')}</div>`
+}
+// The summary and editor share the same illustrative defaults.
+function settings(rule,weekly,guest){
+ const draft=rule==='Almanac',league=rule==='Major League'
+ return {
+  Match:[
+   ['Lives','Starting lives per player.',[4,5,6,7,8,9,1,2,3],guest?4:lives,v=>lives=v],
+   ['PvP from Ante','First ante that can include a PvP blind.',[2,3,4,1]],
+   ['Score Preview','Show the score before playing a hand.',['On','Off']]],
+  'Decks & Seed':[
+   ['Stake','Difficulty for everyone in the lobby.',draft?['Draft']:stakes,draft?'Draft':guest?'White':stake,v=>stake=v],
+   ['Deck','Starting deck for all players.',draft?['Almanac']:['Red','Blue','Yellow']],
+   ['Seed','Use a fresh seed or a fixed one.',['Random','Fixed']]],
+  Blinds:[
+   ['Boss Blind effects','Keep the boss effect during PvP.',['On','Off']],
+   ['The Order','Continue card rolls across antes rather than restarting each ante.',league?['Partial']:rule==='Vanilla'?['Off','On']:['On','Off']]],
+  'Round Loss':[['Lose a life on','Which lost blinds cost a life.',['PvP blind','Any blind']]],
+  Clock:[
+   ['Timer','Limit the time each player has.',league?['Locked']:['Off','On']],
+   ['Base Time','Starting time per player.',league?['180s']:['120s','150s','180s']]],
+  Mutators:[
+   ['Bing Bong','The weekly recipe sets this automatically.',[weekly?'On':'Off']],
+   ['Shared Pockets','Share slots between Jokers and consumables.',['Off','On']]]
+ }
+}
+function options(guest=false){
+ if(guest&&historyStack.at(-1)==='joined'){
+  const [,guestMode,name]=game.split(' · ')
+  const guestRule=Object.keys(short).find(k=>short[k]===name)||name
+  return editor(true,guestMode,guestRule,guestRule==='Weekly')
+ }
+ return editor(guest,mode,rule,weekly)
+}
+function setMode(k){mode=k}
+function setRule(k){
+ selectRule(k==='Weekly'?'Expanded':k)
+ weekly=k==='Weekly'
+}
+function editor(ro,mode,rule,weekly){
+ const list=after?[...rules,'Weekly']:['Vanilla','Balanced','Expanded','Almanac','Smallworld']
+ const cur=weekly?'Weekly':rule
+ const cyc=(arr,v,d)=>arr[(arr.indexOf(v)+d+arr.length)%arr.length]
+ const lockB=key=>after&&!ro?B(ico(locks.has(key)||(key==='Stake'&&rule==='Almanac')?'lock':'open',18),()=>locks.has(key)?locks.delete(key):locks.add(key),'lockb '+(locks.has(key)?'teal':'slate'),key==='Stake'&&rule==='Almanac'):''
+ const step=(val,dec,inc,c='red',dis=false)=>`<div class="step">${B('‹',dec,c+' a',dis||ro)}${B(val,()=>{},c+' v',dis||ro)}${B('›',inc,c+' a',dis||ro)}</div>`
+ const rows=settings(rule,weekly,ro),tabs=Object.keys(rows)
+ const value=([key,,choices,current])=>current??(ro?undefined:overrides[key])??choices[0]
+ const changed=rows=>rows.filter(row=>value(row)!==row[2][0])
+ const changes=changed(Object.values(rows).flat())
+ const reset=()=>{lives=4;stake='White';overrides={}}
+ const defaults=ro?'':B('Ruleset defaults',reset,'green big')
+ const chooseMode=B(`Game mode · ${mode} ›`,()=>panel='Game mode','blue')
+ const chooseRule=B(`Ruleset · ${label(cur)} ›`,()=>panel='Ruleset','purple')
+ if(page==='modePicker'||panel==='Game mode')return setupChoices('Game mode',modes,mode,setMode,ro)
+ if(page==='rulePicker'||panel==='Ruleset')return setupChoices('Ruleset',list,cur,setRule,ro)
+ if(after&&!panel){
+  return `<div class="modal setup"><h1>GAME SETUP</h1><div class="row">${chooseMode}${chooseRule}</div>
+   <div class="inset"><div class="changes"><b>CUSTOM SETTINGS</b><span class="g">${changes.length} changed</span></div>
+   ${changes.map(row=>`<div class="changes"><span>${row[0]}</span><span>${row[2][0]} → ${value(row)}</span></div>`).join('')||'Using ruleset defaults.'}</div>
+   <div class="row">${B('All settings',()=>panel='settings','blue')}${defaults}</div>
+   ${B('Back',back,'orange back')}</div>`
+ }
+ const settingRow=row=>{
+  const [key,help,choices,,set=v=>overrides[key]=v]=row
+  const v=value(row),change=d=>()=>set(cyc(choices,v,d))
+  const hint=after?`<small>${help} Default: ${choices[0]}.</small>`:''
+  return `<div class="opt"><span>${after&&v!==choices[0]?'<b class="g">● </b>':''}${key}${hint}</span>
+   ${step(v,change(-1),change(1),v==='On'?'green':'red',choices.length===1)}${['Lives','Stake'].includes(key)?lockB(key):''}</div>`
+ }
+ const allLocked=['Ruleset','Lives','Stake'].every(k=>locks.has(k)||(k==='Stake'&&rule==='Almanac'))
+ const selectors=after?`<div class="row">${chooseMode}${chooseRule}${lockB('Ruleset')}</div>`:`
+  ${lp('Game Mode',mode)}
+  <span style="width:10px"></span>
+  ${B('‹',()=>setRule(cyc(list,cur,-1)),'red arr',ro)}${lp('Ruleset',cur)}${B('›',()=>setRule(cyc(list,cur,1)),'red arr',ro)}
+  `
+ const head=`<div class="oh">${selectors}<span class="sp"></span>${after&&!ro?B(ico('die',20,'#fff')+' RANDOM',roll,'purple big',allLocked):''}${defaults}</div>`
+ const featured=after&&!ro?`<hr>${B(alm(18)+'Almanac',()=>selectRule('Almanac'),'gold ft',people>2)}${B(chip('Weekly',22)+'This week',()=>setRule('Weekly'),'purple ft')}`:''
+ const desc=`<div class="inset odesc"><h3 style="color:${(pal[cur]||pal.Expanded)[1]}">${cur==='Weekly'?'Bing Bong':label(cur)}</h3><p>${descriptions[cur]}</p>
+  ${after?`<p class="mu">${cur==='Almanac'?'Head-to-Head only · stake is drafted':cur==='Major League'?'Tournament preset':''}</p>
+  <p>${descriptions[mode]}</p><p class="g">${changes.length} changed</p>
+  ${optTab==='Blinds'?'<p>The Order: players who see the same number of rolls stay in sync. Extra rolls move you ahead. MLBa uses it only for Vouchers, Bloodstone and The Idol.</p>':''}`:''}</div>`
+ return `<div class="modal" style="width:1100px">${head}<div class="ob"><div class="otabs">${tabs.map(t=>B(t+(after&&changed(rows[t]).length?' •':''),()=>optTab=t,t===optTab?'on':'')).join('')}${featured}</div>
+  <div class="inset olist">${rows[optTab].map(settingRow).join('')}</div>${desc}</div>
+  <div class="foot">${ro?'Only the host can change Lobby Options.':after?'Dots show changes from defaults. Random rerolls unlocked ruleset, lives and stake.':'Reset uses this ruleset’s default. Restore Expanded clears all choices and returns to Expanded.'}</div>
+  ${B('Back',back,'orange back')}</div>`
+}
+function boards(){
+ const tabs=['Balanced','Expanded','Vanilla','MLBa','Smallworld']
+ if(!tabs.includes(board))board=tabs[0]
+ const seed=[...board].reduce((a,c)=>a+c.charCodeAt(0),0)
+ const rows=handles.slice(0,8).map((h,i)=>{const r=Math.round(1720-i*31-(seed%37)*(i%3));const w=8+((seed*(i+3))%23),l=3+((seed+i*7)%15)
+  return `<div class="lr"><span class="p red">#${i+1}</span><span>${handles[(i+seed)%10]}</span><span class="p blue">${r}</span><span class="p purple">${(((seed*97+i*7919)%900)+100)/100}e${9+((seed+i)%8)}</span><span class="c green">${w}</span><span class="c red">${l}</span></div>`}).join('')
+ return `<div class="modal" style="width:1000px"><div class="ltabs">${tabs.map(t=>B(t,()=>board=t,t===board?'on':'')).join('')}</div>
+ <div class="lb"><div class="lr h"><span>#</span><span>Player</span><span>RATING</span><span>BEST</span><span class="gr">W</span><span class="r">L</span></div>${rows}</div>
+ <div class="row">${B('‹',()=>{},'grey" style="width:46px',true)}<span style="align-self:center;font-size:24px">Page 1 / 2</span>${B('›',()=>{},'red" style="width:46px')}</div>
+ <div class="row">${B('View full leaderboards',()=>{},'blue" style="font-size:22px;padding:8px 40px')}</div>${B('Back',back,'orange back')}</div>`
+}
+function codeEntry(){
+ return `<input class="code" id="code" aria-label="Lobby code" maxlength="5" placeholder="CODE" value="${after?'':'ABCDE'}" spellcheck="false">
+ <div class="row">${B('PASTE',()=>{$('code').value='ABCDE';return false},'purple" style="font-size:28px;padding:12px 26px')}${B('JOIN',()=>{
+   if($('code').value.trim().toUpperCase()!=='ABCDE'){$('code').setCustomValidity('Use ABCDE in this demo');$('code').reportValidity();return false}
+   host();go('guest')},'green" style="font-size:28px;padding:12px 40px')}</div>`
+}
+function join(){
+ return `<div class="modal" style="width:620px"><h1>JOIN LOBBY</h1><p class="lead">Dave sent you a code. Try <span class="g">ABCDE</span>.</p>
+ ${codeEntry()}${B('Back',back,'orange back')}</div>`
+}
+function friends(){
+ return `<div class="modal" style="width:850px"><h1>PLAY WITH FRIENDS</h1>
+ <div class="row" style="gap:16px">${B('CREATE LOBBY',create,'green" style="font-size:40px;width:350px')}
+ <div class="cluster"><span class="vl">JOIN LOBBY</span><div class="col">${codeEntry()}</div></div></div>
+ <div class="foot">Head-to-Head · Expanded by default. Select Ruleset in the lobby to switch to Vanilla.</div>${B('Back',back,'orange back')}</div>`
+}
+function accept(){
+ return `<div class="modal" style="width:880px"><h1>UNRANKED · 1v1</h1><p class="lead">Happy to play any checked ruleset. Fewer choices can mean a longer wait.</p>
+ <div class="row">${unrankedRules.map(k=>{const on=accepted.has(k);return `<div class="toggle ${on?'on':''}">${pill(k,label(k))}${chip(k,56)}<div class="desc">${descriptions[k]}</div>${B(on?ico('check',16)+' PLAYING':'SKIPPED',()=>on?accepted.delete(k):accepted.add(k),on?'green':'grey')}</div>`}).join('')}</div>
+ ${B(accepted.size?'FIND GAME':'CHOOSE ONE',queueUnranked,'blue" style="font-size:34px;padding:14px',!accepted.size)}${B('Back',back,'orange back')}</div>`
+}
+function browse(){
+ const games=[['Mika','Teams','Expanded',2,4],['Monty','Battle Royale','Smallworld',4,8],['Kai','Manhunt','Vanilla',3,4],['Ace','Head-to-Head','Weekly',1,2]]
+ return `<div class="modal" style="width:960px"><h1>OPEN GAMES</h1><p class="lead">${people>1?`Choose a lobby with room for all ${people} players.`:'Choose a lobby with an open seat.'}</p><div class="list">`+
+ games.map(([h,m,r,n,max])=>`<div class="li"><span>${h}</span>${pill(m)}<span class="mu">${label(r)}</span><span class="n">${n}/${max}</span>${B(max-n<people?'TOO FULL':'JOIN '+people,()=>{game=`${h} · ${m} · ${label(r)}`;go('joined')},'green',max-n<people)}</div>`).join('')+
+ `</div><div class="row">${historyStack.at(-1)==='room'?'':B('HOST AN OPEN GAME',()=>{create();open=true},'orange" style="font-size:24px;padding:10px 30px')}</div>${B('Back',back,'orange back')}</div>`
+}
+function almanac(){
+ const fromRoom=historyStack.at(-1)==='room'
+ const how=`<div class="how">${alm(170)}<div class="inset">
+  <div><h3>Before the run</h3><p>Draft a <span class="g">stake</span> together. Both players start with the <span class="g">Almanac Deck</span>.</p></div>
+  <div><h3>Antes 2, 3, 5 & 7</h3><p>Choose one of <span class="bl">three decks</span>. Keep its effects alongside your earlier picks.</p></div>
+  <div><h3>From Ante 3</h3><p>Before each PvP blind, each player picks a <span class="r">boss effect</span> in secret. <span class="r">Both</span> effects apply to <span class="r">both</span> players.</p></div></div></div>`
+ const btns=!after?'':fromRoom?B('Use in this lobby',()=>{selectRule('Almanac');back()},'green" style="font-size:26px;padding:12px 30px',people>2):
+  B('FIND OPPONENT',()=>search('Almanac · Skill matched · No ladder'),'blue" style="font-size:26px;padding:12px 24px',people!==1)+B('HOST 1v1',()=>{create();selectRule('Almanac')},'green" style="font-size:26px;padding:12px 24px',people>2)
+ return `<div class="modal" style="width:900px"><h1 class="g" style="font-size:48px">Almanac ${after?'<span class="sticker" style="font-size:20px">NEW!</span>':''}</h1><p class="lead">Your deck grows. The rules get worse.</p>${how}
+ ${after?`<div class="foot" style="color:#c9d3d6">Online: own skill rating for matchmaking. No leaderboard points.${people>2?' Needs exactly two players.':''}</div><div class="row">${btns}</div>`:'<div class="foot">Preview. Almanac is not playable yet.</div>'}${B('Back',back,'orange back')}</div>`
+}
+function searching(){
+ const s=Math.floor((Date.now()-searchStart)/1000)
+ return `<div class="modal" style="width:560px"><h1>SEARCHING</h1><div class="spin"><i class="cb"></i><i class="cb"></i><i class="cb"></i></div>
+ <p class="lead"><span class="g">${queue}</span></p><p class="lead mu" id="timer">${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}</p>${B('Cancel',back,'red back')}</div>`
+}
+function modal(p){
+ switch(p){
+ case 'modePicker':case 'rulePicker':case 'options':return options()
+ case 'guestopts':return options(true)
+ case 'boards':return boards()
+ case 'join':return join()
+ case 'friends':return friends()
+ case 'accept':return accept()
+ case 'browse':return browse()
+ case 'almanac':return almanac()
+ case 'search':return searching()
+ }
+}
+
+/* ---------- render ---------- */
+function simControls(){
+ const s=[]
+ const add=(t,f)=>s.push(`<button data-s="${act(f)}">${t}</button>`)
+ const inRoom=['room','party','options'].includes(page)
+ if(inRoom&&people<4)add(`+ ${names[people]} joins`,()=>people++)
+ if(inRoom&&people>1)add('− Remove last',()=>people--)
+ if(page==='search')add('Simulate match found',()=>launch(queue.startsWith('Unranked')?'Unranked · '+label([...accepted][0]):queue))
+ if(page==='result')add('Simulate match end',()=>{back();if(backTo==='search'||backTo==='joined')back()})
+ if(page!=='home')add('Home',home)
+ return s.join('')
+}
+const tips={
+ home:a=>a?'The multiplayer widget already has Back. A dedicated Main Menu button can replace it when the widget retires.':'Find the option for playing just one friend.',
+ create:()=>'Which of these lets two friends play each other?',
+ room:a=>a?'Invite simulates copying without showing the code on stream. Use Reveal Code to read it aloud.':'The host picks a ruleset in Lobby Options. The mode was chosen before creation.',
+ party:()=>'Party is for finding more players, not playing against Dave.',
+ browse:()=>people>1?'One remaining seat won’t fit the whole lobby.':'Choose an open game to join.',
+ accept:()=>'Untick anything you won’t play. The demo opponent accepts your first choice.',
+ online:()=>'Almanac matches by skill without a public ladder.',
+ ranked:()=>'Five independent ladders and an Almanac preview.',casual:()=>'Four queues. Ruleset voting happens after matching in the first three.',
+ almanac:a=>a?'The featured game gets a launch window. It stays available privately afterwards.':'Today: a preview card in Ranked.',
+ options:a=>a?'In All settings, lock a ruleset and hit Random. Go back to see what changed.':'Only the ruleset cycles. Major League is not in this picker.',
+ friends:()=>'Create opens a lobby immediately. To join Dave, try ABCDE or simulate Paste.',
+ search:()=>'Simulate a match to see what happens next.',result:()=>'End the match to go back.'
+}
+function render(){
+ actions=[]
+ $('before').setAttribute('aria-pressed',!after)
+ $('next').setAttribute('aria-pressed',after)
+ $('screen').className=after?'proposal':''
+ const m=isModal(page)
+ let html=''
+ if(m){
+  const under=[...historyStack].reverse().find(p=>!isModal(p))
+  if(under)html+=`<div class="under" inert>${scene(under)}</div>`
+  html+='<div class="dim"></div>'
+ }
+ if(page!=='result'){
+  html+=`<div class="widget"><span>Multiplayer</span><div class="name">You</div>${B('Back',()=>page==='home'?0:back(),'orange')}<small>Connected</small></div>`
+ }
+ const changed=page!==lastPage;lastPage=page
+ html+=`<div class="${changed?'enter':''}" style="position:absolute;inset:0;${m?'z-index:4':''}">${m?modal(page):scene(page)}</div>`
+ $('screen').innerHTML=html
+ $('bg').classList.toggle('dark',page==='result')
+ $('sim').innerHTML=simControls()
+ $('note').innerHTML='<strong>'+(after?'Next':'Today')+' · </strong>'+((tips[page]||(()=>'Use the journey menu to jump to another comparison.'))(after))
+}
+$('screen').onclick=e=>{
+ const b=e.target.closest('button[data-a]');if(!b||b.disabled)return
+ if(actions[b.dataset.a]()===false)return
+ render()
+}
+$('sim').onclick=e=>{const b=e.target.closest('button[data-s]');if(!b)return;actions[b.dataset.s]();render()}
+setInterval(()=>{if(page==='search'&&$('timer')){const s=Math.floor((Date.now()-searchStart)/1000);$('timer').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}},500)
+function jump(){
+ const target=$('jump').value
+ if(!target)return start()
+ $('journey').selectedIndex=0
+ home();host();people=1
+ if(target==='options')go('room')
+ if(target==='guestopts')go('guest')
+ if(target==='boards'&&after)go('online')
+ if(target!=='home')go(!after&&target==='online'?'ranked':!after&&target==='friends'?'join':target)
+ render()
+}
+$('before').onclick=()=>{after=false;jump()}
+$('next').onclick=()=>{after=true;jump()}
+$('jump').onchange=jump
+$('journey').onchange=()=>{
+ $('jump').selectedIndex=0
+ start()
+}
+$('reset').onclick=()=>{$('jump').selectedIndex=$('journey').selectedIndex=0;start()}
+start()
+</script>
+</html>
