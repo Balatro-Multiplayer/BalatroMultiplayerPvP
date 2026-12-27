@@ -9,6 +9,7 @@ local function stake_pool() return G.P_CENTER_POOLS.Stake end
 G = {
 	SETTINGS = {},
 	UIT = { R = "row" },
+	P_CENTERS = { b_challenge = center("b_challenge") },
 	P_CENTER_POOLS = {
 		Back = {
 			center("b_red"),
@@ -105,7 +106,8 @@ local function check_stakes(context, cycle, show_mp)
 end
 
 local singleplayer = G.FUNCS.setup_run()
-check("singleplayer hides multiplayer decks", #singleplayer.options, 2)
+check("singleplayer hides multiplayer decks", #singleplayer.options, 3)
+check("singleplayer ends on the Challenge Deck", cycle_to(singleplayer, 3), "b_challenge")
 check_stakes("singleplayer", singleplayer, false)
 check("singleplayer cycles the filtered pool", cycle_to(singleplayer, 2), "b_blue")
 check("collection still cycles the full pool", cycle_to({}, 3), "b_mp_orange")
@@ -117,29 +119,30 @@ for _, ruleset in ipairs({ "balanced", "expanded", "vanilla", "smallworld" }) do
 	check(ruleset .. " practice setup keeps its ruleset", PVP.practice_setup_ruleset(), key)
 	check(ruleset .. " practice setup has no network lobby", PVP.LOBBY.code, nil)
 	check(ruleset .. " practice is not running yet", PVP.is_practice_mode(), false)
-	check(ruleset .. " practice setup shows multiplayer decks", #cycle.options, 5)
+	check(ruleset .. " practice setup shows multiplayer decks", #cycle.options, 6)
 	check_stakes(ruleset .. " practice setup", cycle, true)
 	check(ruleset .. " practice cycles to Orange", cycle_to(cycle, 3), "b_mp_orange")
 	check(ruleset .. " practice cycles to Almanac", cycle_to(cycle, 4), "b_mp_almanac")
-	check(ruleset .. " practice cycles to Cocktail", cycle_to(cycle, 5), "b_mp_cocktail")
+	check(ruleset .. " practice has the Challenge Deck before Cocktail", cycle_to(cycle, 5), "b_challenge")
+	check(ruleset .. " practice cycles to Cocktail", cycle_to(cycle, 6), "b_mp_cocktail")
 	check(ruleset .. " picker restores the full pool", #G.P_CENTER_POOLS.Back, 5)
 end
 
 singleplayer = G.FUNCS.setup_run()
 check("normal setup clears the practice setup context", PVP.practice_setup_ruleset(), nil)
-check("normal setup hides multiplayer decks again", #singleplayer.options, 2)
+check("normal setup hides multiplayer decks again", #singleplayer.options, 3)
 check_stakes("normal setup after practice setup", singleplayer, false)
 
 PVP.SP.practice = true
 PVP._pvp_kind = PVP.LobbyAccess.PRACTICE
 local practice = G.UIDEF.run_setup_option()
-check("active practice shows multiplayer decks without setup context", #practice.options, 5)
-check("active practice cycles to Cocktail", cycle_to(practice, 5), "b_mp_cocktail")
+check("active practice shows multiplayer decks without setup context", #practice.options, 6)
+check("active practice cycles to Cocktail", cycle_to(practice, 6), "b_mp_cocktail")
 check_stakes("active practice", practice, true)
 
 PVP.SP.practice = false
 singleplayer = G.FUNCS.setup_run()
-check("after practice, stale practice kind does not expose decks", #singleplayer.options, 2)
+check("after practice, stale practice kind does not expose decks", #singleplayer.options, 3)
 check_stakes("after practice with stale practice kind", singleplayer, false)
 PVP.config.show_mp_content_anyway = true
 check("opted-in singleplayer can pick Almanac", cycle_to(G.FUNCS.setup_run(), 4), "b_mp_almanac")
@@ -147,16 +150,17 @@ PVP.config.show_mp_content_anyway = false
 PVP.LOBBY.code = "ABCDE"
 PVP._pvp_kind = PVP.LobbyAccess.RANKED
 local ranked = G.FUNCS.setup_run()
-check("ranked ruleset without multiplayer content still hides decks", #ranked.options, 2)
+check("ranked ruleset without multiplayer content still hides decks", #ranked.options, 3)
 check_stakes("ranked ruleset without multiplayer content", ranked, false)
 PVP.config.show_mp_content_anyway = true
-check("opt-in cannot add Almanac to a network picker", cycle_to(G.FUNCS.setup_run(), 4), "b_mp_cocktail")
+check("opt-in cannot add Almanac to a network picker", cycle_to(G.FUNCS.setup_run(), 4), "b_challenge")
 PVP.config.show_mp_content_anyway = false
 PVP._pvp_kind = PVP.LobbyAccess.PRIVATE
 local private = G.FUNCS.setup_run()
-check("private lobby excludes only Almanac", #private.options, 4)
-check("the deck after Almanac still selects correctly", cycle_to(private, 4), "b_mp_cocktail")
-check("alternate setup uses the same filtered pool", cycle_to(G.UIDEF.run_setup_option_new_model(), 4), "b_mp_cocktail")
+check("private lobby excludes only Almanac", #private.options, 5)
+check("private lobby has the Challenge Deck before Cocktail", cycle_to(private, 4), "b_challenge")
+check("the deck after Almanac still selects correctly", cycle_to(private, 5), "b_mp_cocktail")
+check("alternate setup uses the same filtered pool", cycle_to(G.UIDEF.run_setup_option_new_model(), 5), "b_mp_cocktail")
 check("collection in a private lobby still shows Almanac", cycle_to({}, 4), "b_mp_almanac")
 check_stakes("private lobby", private, true)
 
