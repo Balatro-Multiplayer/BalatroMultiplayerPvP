@@ -804,6 +804,13 @@ function PVP.referee_on_player_reconnected(player_id)
 	-- A crash rebuild has a new client incarnation and restarts its revisions.
 	-- A socket-only reconnect keeps the old incarnation and its intent.
 	pl.entry_reconnected = true
+	PVP.referee_resend_match_state(player_id)
+end
+
+function PVP.referee_resend_match_state(player_id)
+	if not is_host() then return end
+	local pl = PVP.REF.players[player_id]
+	if not (pl and pl.lives) then return end
 	-- A relaunched client missed the start of the blind, so it has no round id to put on its
 	-- hand reports, and the referee drops reports without one. Hand it the open round.
 	local round = PVP.REF.round

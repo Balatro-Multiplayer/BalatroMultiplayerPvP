@@ -192,13 +192,28 @@ test("lost final report retries the committed score while in HAND_PLAYED", funct
 	equal(PVP.GAME.round_sync.pending, true)
 	PVP.GAME.score = "999" -- Represents unrelated/mid-scoring live state: never sampled.
 	lobby.disconnected = false
+	local shown = {}
+	PVP.relay_enemy_info = function(payload) shown[#shown + 1] = payload.score end
 	PVP.reconcile_round()
 	PVP.update_round_sync(0)
+	PVP.update_round_sync(2)
+	equal(table.concat(shown, " "), "100") -- the opponent's HUD gets the dropped score, once
 	local pending = last("pvp_play_hand")
 	equal(pending.score, "100")
 	PVP.referee_on_play_hand("a", pending)
 	equal(PVP.REF.players.a.lives, 3)
 	equal(last("pvp_round_state").outcome.key, "pvp_end_pvp")
+end)
+
+test("a returning player is sent the score of the open round only", function()
+	setup("pair")
+	local shown = {}
+	PVP.relay_enemy_info = function(payload) shown[#shown + 1] = payload.score end
+	PVP.commit_round_report({ score = "100", handsLeft = 0 })
+	PVP.resend_round_score()
+	PVP.GAME.round_sync.applied = true
+	PVP.resend_round_score()
+	equal(table.concat(shown, " "), "100")
 end)
 
 test("lost ack retries; a matching ack stops retries; stale ack does not", function()

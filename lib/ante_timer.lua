@@ -6,6 +6,7 @@ PVP.AnteTimer = {}
 
 -- Runs on the timered side when its copy of the Ante timer reaches 0.
 function PVP.AnteTimer.on_run_out()
+	PVP.GAME.timer_resent = false
 	local lives_left = PVP.GAME.lives
 	if PVP.GAME.timers_forgiven < PVP.LOBBY.config.timer_forgiveness then
 		PVP.GAME.timers_forgiven = PVP.GAME.timers_forgiven + 1
@@ -35,6 +36,6 @@ function PVP.AnteTimer.on_opponent_back()
 	if PVP.GAME.nemesis_timer_started then
 		PVP.ACTIONS.announce_ante_timer_restart(PVP.GAME.timer, true)
 	elseif PVP.GAME.timer_started then
-		PVP.ACTIONS.announce_ante_timer(PVP.GAME.timer)
+		PVP.ACTIONS.announce_ante_timer(PVP.GAME.timer, true)
 	end
 end
