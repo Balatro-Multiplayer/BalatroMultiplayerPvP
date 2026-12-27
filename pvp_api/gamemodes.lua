@@ -48,7 +48,7 @@ PVP.GamemodeKey = { PVP_NEMESIS = "pvp_nemesis" }
 -- `ruleset`; private lobbies open on `private_ruleset` if set (see
 -- PVP.default_ruleset), and the host can change it in Lobby Options.
 PVP.PVP_GAMEMODES = {
-	pvp_nemesis = { ruleset = "ruleset_mp_balanced", private_ruleset = "ruleset_mp_expanded", gamemode = "gamemode_mp_attrition", display = "Nemesis", has_ranked = true, custom_bridge = true, nemesis_pairing = true, public_max_players = 2 },
+	pvp_nemesis = { ruleset = "ruleset_mp_balanced", private_ruleset = "ruleset_mp_expanded", gamemode = "gamemode_mp_attrition", display = "Head-to-Head", has_ranked = true, custom_bridge = true, nemesis_pairing = true, public_max_players = 2 },
 	-- Plays the Royale shape (no pairing): a 2-player game, ranked included, is a plain 1v1.
 	pvp_smallworld = { ruleset = "ruleset_mp_smallworld", gamemode = "gamemode_mp_attrition", display = "Smallworld", has_ranked = true, custom_bridge = true, public_max_players = 16 },
 	-- Royale/Manhunt/Teams: 2-16 players, casual only (no ELO ladder for these).

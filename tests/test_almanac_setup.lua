@@ -189,19 +189,27 @@ localize = function(key)
 	return key
 end
 PVP.MatchmakingPolicy = { cocktail_recipe = function() end, next_game_cocktail = function() end }
+dofile("rulesets/_rulesets.lua")
 dofile("pvp_api/flow.lua")
-PVP.LOBBY.config.ruleset = "ruleset_mp_almanac"
+PVP.LOBBY.config.ruleset = PVP.RulesetKey.ALMANAC
 PVP._pvp_kind = "ranked"
-players[3] = { id = "c" }
+local opponent = players[2]
+players[2] = nil
+check(PVP.private_format_compatible(lobby, format, PVP.RulesetKey.ALMANAC), "a solo host can select Almanac")
 PVP.pvp_start_match()
-check(starts == 0 and messages[#messages] == "k_almanac_two_players", "Almanac refuses a larger lobby")
+check(starts == 0 and messages[#messages] == "Waiting for an opponent...", "a solo host cannot start Almanac")
+players[2] = opponent
+players[3] = { id = "c" }
+local allowed, reason = PVP.private_format_compatible(lobby, format, PVP.RulesetKey.ALMANAC)
+check(not allowed and reason == "k_almanac_two_players", "larger lobbies cannot select Almanac")
+PVP.pvp_start_match()
+check(starts == 0 and messages[#messages] == reason, "start reports the same player limit")
 players[3] = nil
 format = "pvp_teams"
+allowed, reason = PVP.private_format_compatible(lobby, format, PVP.RulesetKey.ALMANAC)
+check(not allowed and reason == "k_almanac_nemesis_required", "Teams cannot select Almanac")
 PVP.pvp_start_match()
-check(
-	starts == 0 and messages[#messages] == "k_almanac_nemesis_required",
-	"unsupported private formats do not bypass boss drafts"
-)
+check(starts == 0 and messages[#messages] == reason, "start reports the same mode restriction")
 format = "pvp_nemesis"
 lobby.server_features.almanac_draft = nil
 PVP.pvp_start_match()

@@ -210,51 +210,63 @@ local function departed_player_name(lobby, player_id)
 	return "Opponent"
 end
 
+-- Pairing and roles are derived from the format, never separate host choices.
+local function apply_mode_flags(def)
+	local config = PVP.LOBBY.config
+	config.nemesis_pairing = def and def.nemesis_pairing or nil
+	config.manhunt = def and def.manhunt or nil
+	config.team_based = def and def.team_based or nil
+end
+
+-- Used both for the host's immediate edit and for private lobby snapshots.
+-- A revision distinguishes switching away and back during a socket drop from
+-- an ordinary metadata refresh, which must keep everyone's picks and readiness.
+local function apply_lobby_mode(lobby, mode)
+	local config = PVP.LOBBY.config
+	local def = PVP.PVP_GAMEMODES[mode]
+	local switched = config.queue_mode and (config.queue_mode ~= mode or PVP.LOBBY.mode_revision ~= lobby.ready_revision)
+	PVP._pvp_gamemode = mode -- A guest may become host and publish the next change.
+	config.queue_mode, PVP.LOBBY.mode_revision = mode, lobby.ready_revision
+	config.gamemode = def.gamemode
+	apply_mode_flags(def)
+	if switched then
+		PVP.LOBBY.roster = {}
+		PVP.LOBBY.team_id = nil
+		if not lobby:is_game_started() then
+			lobby:set_gamemode_instance(nil)
+			PVP.reset_ready_state()
+		end
+	end
+end
+
 -- Copy the host-authored shared metadata into PVP.LOBBY.config / PVP.LOBBY.deck so
 -- PVP's ruleset/gamemode/option reads resolve. Metadata carries the lobby config
 -- fields plus PvP keys (gamemode/ruleset/kind/deck/stake).
-local function mirror_metadata(lobby, pending_writes)
-	local meta = lobby:get_metadata() or {}
-	if pending_writes then
-		-- The host's later writes are not in the echo yet: read them as written.
-		local merged = {}
-		for k, v in pairs(meta) do
-			merged[k] = v
-		end
-		for k, v in pairs(pending_writes) do
-			merged[k] = v
-		end
-		meta = merged
-	end
+local function mirror_metadata(lobby)
+	-- Include the host's newer edits, even when mirroring an earlier acknowledgement.
+	local meta = lobby:get_metadata(true) or {}
 	if meta.cocktail_recipe and not PVP.receive_cocktail_recipe(meta.cocktail_recipe) then return false end
-	-- `gamemode`/`ruleset` in metadata are already MPAPI's own content keys
-	-- ("gamemode_mp_attrition" / "ruleset_mp_balanced"), so they pass straight
-	-- through -- MPAPI.get_active_gamemode()/get_active_ruleset() read this same
-	-- metadata directly and need no translation. `queue_mode` carries the separate
-	-- API/queue/bridge key (e.g. "pvp_nemesis") only nemesis_pairing derivation below
-	-- still needs.
-	local def = meta.queue_mode and PVP.PVP_GAMEMODES and PVP.PVP_GAMEMODES[meta.queue_mode]
+	local kind = meta.kind or PVP._pvp_kind
+	local def = meta.queue_mode and PVP.PVP_GAMEMODES[meta.queue_mode]
+	local private_mode = def and kind == PVP.LobbyAccess.PRIVATE
 	for k, v in pairs(meta) do
 		-- The referee's own checkpoint (referee.lua) isn't lobby config.
-		if k ~= "deck" and k ~= "kind" and k ~= "setting_choices" and k ~= PVP.REF_CHECKPOINT_KEY then
+		local mode_field = private_mode and k == "queue_mode"
+		if not mode_field and k ~= "deck" and k ~= "kind" and k ~= "setting_choices" and k ~= PVP.REF_CHECKPOINT_KEY then
 			PVP.LOBBY.config[k] = v
 		end
 	end
-	-- nemesis_pairing isn't part of the shared metadata schema, so it can't ride the
-	-- generic loop above -- but every client (not just the host, who's the only one
-	-- that runs the active gamemode's start_run) needs it set correctly, since
-	-- PVP.current_target_id/attrition.lua's bye check/the joker-targeting guards all
-	-- run client-side. Derive it the same way gamemode/ruleset are derived here.
-	PVP.LOBBY.config.nemesis_pairing = (def and def.nemesis_pairing) or nil
-	-- Same derivation for Manhunt/Teams -- every client (not just the host) needs
-	-- these to resolve PVP.current_target_id(), the referee's mode branch, and the
-	-- lobby-options picker, since none of them ride the generic per-key loop above.
-	PVP.LOBBY.config.manhunt = (def and def.manhunt) or nil
-	PVP.LOBBY.config.team_based = (def and def.team_based) or nil
-	local kind = meta.kind or PVP._pvp_kind
 	if kind == PVP.LobbyAccess.PRIVATE and type(meta.setting_choices) == "table" then
 		PVP.LOBBY.setting_choices = {}
 		for key, value in pairs(meta.setting_choices) do PVP.LOBBY.setting_choices[key] = value end
+	end
+	if private_mode then
+		-- A promoted guest republishes the shared deck from config.back.
+		-- Their own Different Decks pick lives separately in LOBBY.deck.
+		if meta.deck then PVP.LOBBY.config.back = meta.deck end
+		apply_lobby_mode(lobby, meta.queue_mode)
+	else
+		apply_mode_flags(def)
 	end
 	if kind and kind ~= PVP.LobbyAccess.PRACTICE then
 		PVP.resolve_current_lobby_settings()
@@ -366,6 +378,7 @@ PVP.setup_lobby_mirror = function(lobby)
 	if PVP.CURRENT_LOBBY ~= lobby then
 		PVP._player_lives_cache = nil
 		PVP.LOBBY.setting_choices = {}
+		PVP.LOBBY.config.queue_mode, PVP.LOBBY.mode_revision = nil, nil
 		if PVP.REF then
 			PVP.REF.players = {}
 		end
@@ -389,7 +402,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		PVP.lobby.ref = lobby
 		PVP.lobby.ui_ref = MPAPI.create_lobby_ui(lobby)
 		PVP.lobby.buttons_initialized = false
-		PVP.lobby.local_ready = false
+		PVP.lobby.local_ready = lobby.is_player_ready and lobby:is_player_ready(lobby.player_id) or false
 		PVP.lobby.start_broadcasted = false
 		if PVP.lobby.ready then
 			PVP.lobby.ready:reset()
@@ -407,6 +420,14 @@ PVP.setup_lobby_mirror = function(lobby)
 		elseif not PVP._version_mismatch_shown then
 			PVP._version_mismatch_shown = true
 			PVP.UI.UTILS.overlay_message(PVP.VersionGate.message(mismatches[1]))
+		end
+	end
+
+	-- Pickers and Lobby Options depend on the host and the roster (Almanac)
+	-- as well as the current metadata.
+	local function refresh_options()
+		if PVP.lobby_opts and PVP.CURRENT_LOBBY == lobby then
+			PVP.lobby_opts.refresh()
 		end
 	end
 
@@ -463,6 +484,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		PVP.TRAP_ROW.on_player_back(player_id)
 		PVP.refresh_verified_lobby(lobby)
 		refresh()
+		refresh_options()
 		check_version_mismatch()
 	end)
 
@@ -514,6 +536,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		end
 		if G.STAGE == G.STAGES.RUN then PVP.referee_resume_entry() end
 		refresh()
+		refresh_options()
 	end)
 
 	-- In a run the timer box shows this player or their opponent being away (ui/game/timer.lua);
@@ -600,6 +623,9 @@ PVP.setup_lobby_mirror = function(lobby)
 
 	-- The snapshot restores lobby state, not this client's pending round report.
 	lobby:on(MPAPI.LobbyEvent.SNAPSHOT_APPLIED, function(snapshot)
+		if lobby.is_player_ready and not lobby.is_host and snapshot.metadata and snapshot.metadata.kind == "private" then
+			PVP.show_local_ready(lobby:is_player_ready(lobby.player_id))
+		end
 		PVP.reconcile_round(snapshot.hostId)
 	end)
 
@@ -614,51 +640,9 @@ PVP.setup_lobby_mirror = function(lobby)
 		end
 	end)
 
-	-- The host's own writes echo back from the server one per set_metadata. Copying an
-	-- older echo over PVP.LOBBY.config would undo a change the host made after it (and
-	-- the next write would then carry the stale value), so while a write of ours is
-	-- still in flight the host mirrors the metadata with those writes laid over it.
-	-- Keys only the server set (cocktail_recipe, the referee checkpoint) still come
-	-- through. Entries expire in case the server never echoes one.
-	local PENDING_ECHO_SECONDS = 5
-	local pending_echoes = {}
-	if not lobby._local_mode and not lobby._pvp_metadata_tracked then
-		lobby._pvp_metadata_tracked = true
-		local raw_set_metadata = lobby.set_metadata
-		function lobby:set_metadata(tbl)
-			if self.is_host then
-				pending_echoes[#pending_echoes + 1] = { at = love.timer.getTime(), written = tbl }
-			end
-			return raw_set_metadata(self, tbl)
-		end
-	end
-	-- The host's writes still unechoed after this event, merged oldest first; nil for none.
-	local function pending_host_writes()
-		if not lobby.is_host then
-			pending_echoes = {}
-			return nil
-		end
-		local now = love.timer.getTime()
-		while pending_echoes[1] and now - pending_echoes[1].at > PENDING_ECHO_SECONDS do
-			table.remove(pending_echoes, 1)
-		end
-		if pending_echoes[1] then
-			table.remove(pending_echoes, 1)
-		end
-		if #pending_echoes == 0 then
-			return nil
-		end
-		local merged = {}
-		for _, entry in ipairs(pending_echoes) do
-			for k, v in pairs(entry.written) do
-				merged[k] = v
-			end
-		end
-		return merged
-	end
-
-	lobby:on(MPAPI.LobbyEvent.METADATA_CHANGED, function(metadata)
-		if mirror_metadata(lobby, pending_host_writes()) == false then
+	lobby:on(MPAPI.LobbyEvent.METADATA_CHANGED, function()
+		if PVP.CURRENT_LOBBY ~= lobby then return end
+		if mirror_metadata(lobby) == false then
 			return
 		end
 		-- Passive: whatever changed the settings (or created the lobby), the host re-checks the
@@ -667,10 +651,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		-- Setup may wait for the host's write of the rolled ruleset.
 		PVP.SETUP.continue(lobby)
 		MPAPI.refresh_current_view()
-		-- An open Lobby Options shows the new settings: a guest's follows the host's.
-		if PVP.lobby_opts then
-			PVP.lobby_opts.refresh()
-		end
+		refresh_options()
 	end)
 
 	-- A Party lobby's Find Game pillars grey a mode a player's standing
@@ -707,6 +688,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		-- itself is opened by MPAPI.BanPick).
 		PVP.SETUP.continue(lobby)
 		MPAPI.refresh_current_view()
+		refresh_options()
 	end)
 
 	lobby:on(MPAPI.LobbyEvent.SETUP_CHANGED, function()

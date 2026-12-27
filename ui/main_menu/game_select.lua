@@ -21,9 +21,7 @@ local PRACTICE_MODES = {
 		desc_keys = { "k_pvp_smallworld_1", "k_pvp_smallworld_2" }, button = "mp_pvp_practice_smallworld", colour = HEX(MODE_COLOUR.smallworld), chip_row = CHIP_ROW.smallworld },
 }
 
--- key is the gamemode key PVP.pvp_create_private_lobby takes (pvp_api/flow.lua). The Party
--- pillar's key is PVP.LobbyAccess.PARTY: it has no gamemode (pvp_api/party_lobby.lua). A
--- function because pvp_api (PVP.LobbyAccess) loads after the ui files.
+-- More Modes only creates private games. Parties queue together instead.
 local function lobby_modes()
 	return {
 		{ key = "pvp_nemesis", name = { localize("k_pvp_gamemode_nemesis"), localize("k_pvp_default") },
@@ -34,16 +32,10 @@ local function lobby_modes()
 			desc_keys = { "k_pvp_manhunt_1", "k_pvp_manhunt_2" }, button = "mp_pvp_create_lobby_manhunt", colour = HEX(MODE_COLOUR.manhunt), chip_row = CHIP_ROW.manhunt },
 		{ key = "pvp_teams", name_key = "k_pvp_gamemode_teams",
 			desc_keys = { "k_pvp_teams_1", "k_pvp_teams_2" }, button = "mp_pvp_create_lobby_teams", colour = HEX(MODE_COLOUR.teams), chip_row = CHIP_ROW.teams },
-		{ key = PVP.LobbyAccess.PARTY, name_key = "k_party",
-			desc_keys = { "k_pvp_party_1", "k_pvp_party_2", "k_pvp_party_3" }, button = "mp_pvp_create_lobby_party", colour = HEX(MODE_COLOUR.party), chip_row = CHIP_ROW.party },
 	}
 end
 
 local function stat_box_for(mode, intent)
-	if intent == "create_lobby" and mode.key == PVP.LobbyAccess.PARTY then
-		local Group = MPAPI.matchmaking.group
-		return MPAPI.ui_pillar_stat_box({ label = localize("b_players"), value = Group.MIN_SIZE .. "-" .. Group.MAX_SIZE, value_colour = G.C.MONEY })
-	end
 	if intent == "create_lobby" then
 		local gm = MPAPI.GameModes[mode.key]
 		local players = gm and (tostring(gm:get_min_players(MPAPI.LobbyType.PRIVATE)) .. "-" .. tostring(gm:get_max_players(MPAPI.LobbyType.PRIVATE))) or "?"

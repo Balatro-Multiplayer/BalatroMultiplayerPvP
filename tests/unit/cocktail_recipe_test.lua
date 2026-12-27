@@ -73,6 +73,7 @@ G = {
 dofile("lib/matchmaking_policy.lua")
 PVP.compute_verified_lobby = function() return false end -- lib/verified_lobby.lua has its own test
 dofile("lib/lobby_settings.lua")
+dofile("rulesets/_rulesets.lua")
 dofile("pvp_api/flow.lua")
 dofile("lib/_random.lua")
 dofile("objects/decks/ZZ_cocktail.lua")
@@ -308,6 +309,7 @@ local host_lobby = {
 MPAPI.get_current_lobby = function() return host_lobby end
 MPAPI.has_server_referee = function() return true end
 MPAPI.GameModes = {}
+PVP.can_start_private_game = function() return true end
 PVP.UTILS = { version_mismatches = function() return {} end }
 PVP.GamemodeKey = { PVP_NEMESIS = "pvp_nemesis" }
 local function start(kind, host_cfg)
