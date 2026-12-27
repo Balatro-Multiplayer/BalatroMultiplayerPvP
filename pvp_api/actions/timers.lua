@@ -5,7 +5,10 @@ A("pvp_ante_timer", function(_at, from, params)
 	if from == self_id() then
 		return
 	end
-	PVP.dispatch_action("startAnteTimer", { time = params.time, isPvP = params.isPvP, fromNemesis = true })
+	PVP.dispatch_action(
+		"startAnteTimer",
+		{ time = params.time, isPvP = params.isPvP, rejoined = params.rejoined, fromNemesis = true }
+	)
 end)
 
 A("pvp_restart_ante_timer", function(_at, from, params)

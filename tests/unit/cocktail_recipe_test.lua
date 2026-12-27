@@ -18,6 +18,8 @@ local stub = setmetatable({}, {
 	end,
 })
 SMODS = stub
+local cocktail_definition
+SMODS.Back = function(definition) cocktail_definition = definition end
 Back, Card, CardArea, Controller = {}, {}, {}, {}
 generate_card_ui = noop
 Event = noop
@@ -45,12 +47,14 @@ function localize(args)
 	end
 end
 
-MPAPI = { Party = { KIND = "party" }, apply_default_modifiers = noop, modifiers_serialize = noop }
+MPAPI = { Party = { KIND = "party" }, apply_default_modifiers = noop, modifiers_serialize = noop, resolve_ruleset_field = noop }
 PVP = {
 	id = "MultiplayerPvP",
 	-- The player's own Cocktail: only Red in the pool, nothing forced, shown.
 	config = { cocktail = "1000000S" },
 	LOBBY = { deck = {}, config = {} },
+	-- Overwritten below for the matchmaking cases; the Draft config reads it at build time.
+	is_matchmaking = function() return false end,
 	PVP_GAMEMODES = { pvp_nemesis = { ruleset = "ruleset_mp_expanded", gamemode = "gamemode_mp_attrition" } },
 }
 G = {
@@ -74,7 +78,7 @@ dofile("lib/_random.lua")
 dofile("objects/decks/ZZ_cocktail.lua")
 dofile("pvp_api/lobby_bridge.lua")
 PVP.SETUP = { apply_results = noop }
-G.P_CENTERS.b_mp_cocktail = { set = "Back", order = 99, deck_blacklist = { b_mp_cocktail = true }, mod_whitelist = {} }
+G.P_CENTERS.b_mp_cocktail = { set = "Back", order = 99, deck_blacklist = cocktail_definition.deck_blacklist, mod_whitelist = {} }
 
 local failures = 0
 local function check(cond, msg)
@@ -254,6 +258,10 @@ MPAPI.get_current_lobby = function()
 end
 PVP.on_game_start({ seed = "test" })
 check(rejected == 8, "a late start event cannot bypass recipe validation")
+G.P_CENTERS.b_mp_almanac = { key = "b_mp_almanac", set = "Back" }
+check(join({ cocktail_recipe = { decks = { "b_mp_almanac" } } }) == false,
+	"explicit recipes cannot bypass the Almanac carrier blacklist")
+G.P_CENTERS.b_mp_almanac = nil
 PVP.pvp_leave_lobby = real_leave
 join({ cocktail_recipe = { decks = { "b_red", "b_blue" } } })
 check(localize({ type = "name_text", set = "Back", key = "b_mp_cocktail" }) == "Cocktail Deck", "no name keeps the usual one")

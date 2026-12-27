@@ -14,6 +14,7 @@ G = {
 			center("b_red"),
 			center("b_blue"),
 			center("b_mp_orange", "MultiplayerPvP"),
+			center("b_mp_almanac", "MultiplayerPvP"),
 			center("b_mp_cocktail", "MultiplayerPvP"),
 		},
 		Stake = {
@@ -56,7 +57,7 @@ G = {
 }
 PVP = {
 	id = "MultiplayerPvP",
-	LOBBY = {},
+	LOBBY = { config = { ruleset = "ruleset_mp_expanded" }, deck = {} },
 	LobbyAccess = { PRIVATE = "private", PRACTICE = "practice", RANKED = "ranked", CASUAL = "casual" },
 	config = {},
 	multiplayer_content_enabled = function() return false end,
@@ -68,7 +69,9 @@ function create_UIBox_generic_options(args) return args.contents[1].nodes[1] end
 function localize(key) return key end
 
 dofile("lib/practice_mode.lua")
+dofile("lib/lobby_settings.lua")
 dofile("lib/mp_content_visibility.lua")
+G.UIDEF.run_setup_option_new_model = G.UIDEF.run_setup_option
 dofile("overrides/hide_content.lua")
 SMODS.injectItems()
 
@@ -114,11 +117,12 @@ for _, ruleset in ipairs({ "balanced", "expanded", "vanilla", "smallworld" }) do
 	check(ruleset .. " practice setup keeps its ruleset", PVP.practice_setup_ruleset(), key)
 	check(ruleset .. " practice setup has no network lobby", PVP.LOBBY.code, nil)
 	check(ruleset .. " practice is not running yet", PVP.is_practice_mode(), false)
-	check(ruleset .. " practice setup shows multiplayer decks", #cycle.options, 4)
+	check(ruleset .. " practice setup shows multiplayer decks", #cycle.options, 5)
 	check_stakes(ruleset .. " practice setup", cycle, true)
 	check(ruleset .. " practice cycles to Orange", cycle_to(cycle, 3), "b_mp_orange")
-	check(ruleset .. " practice cycles to Cocktail", cycle_to(cycle, 4), "b_mp_cocktail")
-	check(ruleset .. " picker restores the full pool", #G.P_CENTER_POOLS.Back, 4)
+	check(ruleset .. " practice cycles to Almanac", cycle_to(cycle, 4), "b_mp_almanac")
+	check(ruleset .. " practice cycles to Cocktail", cycle_to(cycle, 5), "b_mp_cocktail")
+	check(ruleset .. " picker restores the full pool", #G.P_CENTER_POOLS.Back, 5)
 end
 
 singleplayer = G.FUNCS.setup_run()
@@ -129,23 +133,53 @@ check_stakes("normal setup after practice setup", singleplayer, false)
 PVP.SP.practice = true
 PVP._pvp_kind = PVP.LobbyAccess.PRACTICE
 local practice = G.UIDEF.run_setup_option()
-check("active practice shows multiplayer decks without setup context", #practice.options, 4)
-check("active practice cycles to Cocktail", cycle_to(practice, 4), "b_mp_cocktail")
+check("active practice shows multiplayer decks without setup context", #practice.options, 5)
+check("active practice cycles to Cocktail", cycle_to(practice, 5), "b_mp_cocktail")
 check_stakes("active practice", practice, true)
 
 PVP.SP.practice = false
 singleplayer = G.FUNCS.setup_run()
 check("after practice, stale practice kind does not expose decks", #singleplayer.options, 2)
 check_stakes("after practice with stale practice kind", singleplayer, false)
+PVP.config.show_mp_content_anyway = true
+check("opted-in singleplayer can pick Almanac", cycle_to(G.FUNCS.setup_run(), 4), "b_mp_almanac")
+PVP.config.show_mp_content_anyway = false
 PVP.LOBBY.code = "ABCDE"
 PVP._pvp_kind = PVP.LobbyAccess.RANKED
 local ranked = G.FUNCS.setup_run()
 check("ranked ruleset without multiplayer content still hides decks", #ranked.options, 2)
 check_stakes("ranked ruleset without multiplayer content", ranked, false)
+PVP.config.show_mp_content_anyway = true
+check("opt-in cannot add Almanac to a network picker", cycle_to(G.FUNCS.setup_run(), 4), "b_mp_cocktail")
+PVP.config.show_mp_content_anyway = false
 PVP._pvp_kind = PVP.LobbyAccess.PRIVATE
 local private = G.FUNCS.setup_run()
-check("private lobby still shows multiplayer decks", #private.options, 4)
+check("private lobby excludes only Almanac", #private.options, 4)
+check("the deck after Almanac still selects correctly", cycle_to(private, 4), "b_mp_cocktail")
+check("alternate setup uses the same filtered pool", cycle_to(G.UIDEF.run_setup_option_new_model(), 4), "b_mp_cocktail")
+check("collection in a private lobby still shows Almanac", cycle_to({}, 4), "b_mp_almanac")
 check_stakes("private lobby", private, true)
+
+-- An alternate picker can submit a deck without cycling the filtered pool.
+local message
+PVP.UI = { UTILS = { overlay_message = function(text) message = text end } }
+PVP.DECK = { MAX_STAKE = 0 }
+G.FUNCS.exit_overlay_menu = noop
+MPAPI = { get_current_lobby = noop }
+dofile("overrides/run_start.lua")
+PVP.LOBBY.deck.back = "Blue Deck"
+G.FUNCS.start_run(nil, { deck = { name = "b_mp_almanac" }, stake = 1 })
+check("a rejected pick leaves the guest's deck alone", PVP.LOBBY.deck.back, "Blue Deck")
+check("a rejected pick explains how to play", message, "k_almanac_ruleset_required")
+G.GAME = { viewed_back = { name = "b_mp_almanac" } }
+PVP.LOBBY.is_host = true
+PVP.LOBBY.config.back = "Blue Deck"
+G.FUNCS.start_run(nil, { stake = 1 })
+check("the host cannot submit a stale viewed deck", PVP.LOBBY.config.back, "Blue Deck")
+PVP.LOBBY.config.ruleset = "ruleset_mp_almanac"
+check("Almanac lobby keeps its own deck", cycle_to(G.FUNCS.setup_run(), 4), "b_mp_almanac")
+G.FUNCS.start_run(nil, { stake = 1 })
+check("the host can select Almanac in its own lobby", PVP.LOBBY.config.back, "b_mp_almanac")
 
 if failures > 0 then os.exit(1) end
 print("all passed")

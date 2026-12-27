@@ -117,7 +117,9 @@ local function value_cycle(setting, ctx, editable)
 		end
 	end
 	if not editable then
-		values, options, current = { value }, { O.value_label(setting, value) }, 1
+		local fixed = setting.key == "deck_mode" and ctx.config.ruleset == PVP.RulesetKey.ALMANAC
+		local label = fixed and localize("k_pvp_option_fixed") or O.value_label(setting, value)
+		values, options, current = { value }, { label }, 1
 	end
 	return create_option_cycle({
 		id = O.control_id(setting),
@@ -318,18 +320,20 @@ function O.build_pane()
 		rows[#rows + 1] = { n = G.UIT.R, config = { align = "cl", minw = PANE_W }, nodes = { text(line, 0.34) } }
 	end
 	rows[#rows + 1] = { n = G.UIT.R, config = { minh = 0.25 } }
-	if not PVP.lobby_setting_locked(setting, ctx.policy) then
+	local locked = PVP.lobby_setting_locked(setting, ctx.policy)
+	if not locked then
 		rows[#rows + 1] = fact(localize("k_pvp_opt_default"), O.value_label(setting, PVP.lobby_setting_default(setting, ctx.policy)))
 	end
 	local when = setting.when or (setting.parent and { setting.parent, true })
 	if when then
 		rows[#rows + 1] = fact(localize("k_pvp_opt_shown_when"), condition_text(when))
 	end
-	for value, need in pairs(setting.needs or {}) do
-		rows[#rows + 1] = fact(O.value_label(setting, value), localize("k_pvp_opt_need_" .. need))
-	end
-	if PVP.lobby_setting_locked(setting, ctx.policy) then
+	if locked then
 		rows[#rows + 1] = fact(localize("k_pvp_opt_forced_by"), PVP.ruleset_display_name(ctx.config.ruleset) or "")
+	else
+		for value, need in pairs(setting.needs or {}) do
+			rows[#rows + 1] = fact(O.value_label(setting, value), localize("k_pvp_opt_need_" .. need))
+		end
 	end
 	return { nodes = rows }
 end

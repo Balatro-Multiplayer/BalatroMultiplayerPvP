@@ -56,6 +56,7 @@ local function stop_timers()
 	PVP.GAME.nemesis_timer_started = false
 	PVP.GAME.timer_threshold_pending = false
 	PVP.GAME.enemy.timer_run_out_reported = false
+	PVP.PvPTimeout.clear()
 end
 
 -- Reconnection state (persists across connections)
@@ -511,6 +512,7 @@ local function action_win_game()
 	PVP.end_game_jokers_payload = ""
 	PVP.end_game_jokers_received = false
 	PVP.GAME.won = true
+	stop_timers()
 	PVP.STATS.record_match(true)
 	PVP.RLOG.end_run({ result = "win" })
 	PVP.UTILS.log_mem_debug_messages()
@@ -528,6 +530,7 @@ end
 local function action_lose_game()
 	PVP.end_game_jokers_payload = ""
 	PVP.end_game_jokers_received = false
+	stop_timers()
 	PVP.STATS.record_match(false)
 	G.STATE_COMPLETE = false
 	G.STATE = G.STATES.GAME_OVER
@@ -546,6 +549,7 @@ local function action_draw_game()
 	PVP.end_game_jokers_payload = ""
 	PVP.end_game_jokers_received = false
 	PVP.GAME.draw = true
+	stop_timers()
 	G.STATE_COMPLETE = false
 	G.STATE = G.STATES.GAME_OVER
 	PVP.RLOG.end_run({ result = "draw" })
@@ -762,7 +766,18 @@ local function action_start_ante_timer(p)
 	if not p.isPvP and p.fromNemesis ~= false and in_pvp then return end
 
 	-- One Ante timer per opponent: a second start while it runs would reset it.
-	if p.fromNemesis ~= false and PVP.GAME.nemesis_timer_started then return end
+	if p.fromNemesis ~= false and PVP.GAME.nemesis_timer_started then
+		-- The opponent sends its timer again when this player has caught up after a rejoin: the
+		-- copy sent at the reconnect waited out the catch-up, so its time is old. A player whose
+		-- timer kept running, or already ran out, has the right time.
+		local time = p.rejoined and PVP.GAME.timer_resent and not PVP.timer_is_local() and tonumber(p.time)
+		if time then
+			PVP.GAME.timer_resent = false
+			PVP.GAME.timer = time
+			if time == 0 then PVP.AnteTimer.on_run_out() end
+		end
+		return
+	end
 	-- The same holds on the waiting side: its own timer already runs.
 	if p.fromNemesis == false and PVP.GAME.timer_started then return end
 
@@ -796,7 +811,10 @@ local function action_start_ante_timer(p)
 		if time then PVP.GAME.timer = time end
 	end
 	if from_nemesis then
+		PVP.GAME.timer_resent = p.rejoined
 		PVP.GAME.nemesis_timer_started = true
+		-- It ran out while this player's game was closed.
+		if time == 0 and not PVP.timer_is_local() then PVP.AnteTimer.on_run_out() end
 	else
 		PVP.GAME.timer_started = true
 	end
@@ -812,6 +830,9 @@ local function action_pause_ante_timer(p)
 	local time = p.time
 	local from_nemesis = p.fromNemesis
 	if from_nemesis == nil then from_nemesis = true end
+	-- The opponent's pause, pressed as this player readied, can arrive after the PvP
+	-- started (its timers already reset): its time would replace the PvP timer. Drop it.
+	if from_nemesis and PVP.GAME.pvp_countdown_in_progress then return end
 
 	-- Default timer is server-synced; pressure/no-anim/pvp timers run locally.
 	if not PVP.timer_is_local() then
@@ -1057,12 +1078,13 @@ function PVP.ACTIONS.request_nemesis_stats()
 	})
 end
 
-function PVP.ACTIONS.announce_ante_timer(time)
+function PVP.ACTIONS.announce_ante_timer(time, rejoined)
 	local is_pvp = PVP.is_pvp_boss() and PVP.is_layer_active("pvp_timer")
 	Client.send({
 		action = "startAnteTimer",
 		time = time,
 		isPvP = is_pvp or nil,
+		rejoined = rejoined or nil,
 	})
 end
 
@@ -1103,11 +1125,6 @@ function PVP.ACTIONS.fail_timer()
 	PVP.ACTIONS.blind_result(false, boss_cash_out and "Small" or nil)
 	Client.send({
 		action = "failTimer",
-	})
-end
-function PVP.ACTIONS.fail_pvp_timer()
-	Client.send({
-		action = "failPvPTimer",
 	})
 end
 

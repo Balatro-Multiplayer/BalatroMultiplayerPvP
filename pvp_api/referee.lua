@@ -804,6 +804,13 @@ function PVP.referee_on_player_reconnected(player_id)
 	-- A crash rebuild has a new client incarnation and restarts its revisions.
 	-- A socket-only reconnect keeps the old incarnation and its intent.
 	pl.entry_reconnected = true
+	PVP.referee_resend_match_state(player_id)
+end
+
+function PVP.referee_resend_match_state(player_id)
+	if not is_host() then return end
+	local pl = PVP.REF.players[player_id]
+	if not (pl and pl.lives) then return end
 	-- A relaunched client missed the start of the blind, so it has no round id to put on its
 	-- hand reports, and the referee drops reports without one. Hand it the open round.
 	local round = PVP.REF.round
@@ -1033,9 +1040,9 @@ local function set_team_guard(team, value)
 	end
 end
 
--- Teams-aware life loss for the fail_round/fail_timer/fail_pvp_timer paths below
--- (non-PvP-round failures: a vanilla boss blind loss, an ante timer expiry, a PvP
--- round timer expiry). Manhunt keeps ordinary per-player lives (lose_life
+-- Teams-aware life loss for the fail_round/fail_timer paths below
+-- (non-PvP-round failures: a vanilla boss blind loss or an ante timer expiry).
+-- Manhunt keeps ordinary per-player lives (lose_life
 -- unchanged); Teams must decrement its SHARED pool once and mirror the new value
 -- onto every teammate, or these paths would desync an individual's pl.lives from
 -- their team's actual pool (the pool is the only thing check_team_win reads).
@@ -1144,7 +1151,19 @@ local function start_blind_2p(from, opp)
 
 	-- firstPlayer is the id of whichever player readied first.
 	local first_id = me.first_ready and from or (enemy.first_ready and opp or nil)
-	commit_round_start({ from, opp }, first_id or "", round_id)
+	local rules = PVP.SHARED_RULES
+	local ante = me.ante or 1
+	if rules and rules.enabled(MPAPI.get_current_lobby()) and ante >= 3 then
+		-- The server owns this start and re-sends its resolution via pvp_rules_sync.
+		broadcast("pvp_rules_open", {
+			first_player = first_id or from,
+			starting_hands = starting_hands_by_id({ from, opp }),
+			round_id = round_id,
+			ante = ante,
+		})
+	else
+		commit_round_start({ from, opp }, first_id or "", round_id)
+	end
 end
 
 -- The answers are in: start the blind if everyone is still marked ready (an unready
@@ -2067,36 +2086,6 @@ function PVP.referee_pending_death_on_player_gone(player_id)
 	return true
 end
 
--- failPvPTimer: sender loses the PvP round on the timer (always a life; round or
--- match). The 2-player path ends the round directly (there's only one round in
--- flight, so it's safe). For N>2, a single player's timeout must NOT broadcast
--- pvp_end_pvp directly -- that forces every client into NEW_ROUND, corrupting any
--- other pair/comparison still in progress -- so it defers to the same batch-wait
--- gate as everything else via try_resolve_round(). This also fixes a pre-existing
--- bug: this function used to broadcast pvp_end_pvp unconditionally even at N>2.
--- §17.12: previously this ended the whole PvP round outright (life loss +
--- broadcast pvp_end_pvp / force hands_left=0) the instant the PvP timer
--- expired. Per the design doc, running out of time on a single hand should
--- cost exactly that -- one hand, credited with the same time bonus a normal
--- hand-play would have earned -- not the life and the round. hands_left is
--- decremented here directly (the host's own authoritative mirror, kept in
--- sync from the client's own pvp_play_hand reports the same way
--- referee_on_play_hand already updates it) rather than round-tripping
--- through a client acknowledgment; the targeted pvp_timer_hand_lost
--- broadcast below only carries the LOCAL consequence (crediting the timer
--- bonus) back to the specific player who timed out, since score itself is
--- untouched by a timeout and doesn't need re-reporting.
-function PVP.referee_on_fail_pvp_timer(from)
-	if not is_host() then
-		return
-	end
-	local pl = ref_player(from)
-	pl.hands_left = math.max(0, (pl.hands_left or 0) - 1)
-	broadcast("pvp_timer_hand_lost", { player_id = from })
-	broadcast_live_targets()
-	try_resolve_round()
-end
-
 -- Royale / N-player Nemesis on_player_forfeit: a player who forfeits or leaves
 -- a match that started with more than two players is out, like a player who
 -- lost their last life. check_single_survivor only counts lobby members, so a
@@ -2575,7 +2564,6 @@ for _, name in ipairs({
 	"referee_on_new_round",
 	"referee_on_fail_round",
 	"referee_on_fail_timer",
-	"referee_on_fail_pvp_timer",
 	"referee_on_blind_result",
 	"referee_pending_death_on_player_gone",
 	"referee_n_player_forfeit",

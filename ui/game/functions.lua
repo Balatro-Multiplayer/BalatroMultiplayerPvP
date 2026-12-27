@@ -12,6 +12,10 @@ G.FUNCS.pvp_ready_button = function(e)
 end
 
 function G.FUNCS.mp_toggle_ready(e)
+	-- Both ready: the blind is starting. An Unready now would cancel it and resume the Ante timer.
+	local lobby = MPAPI.get_current_lobby()
+	local two_players = lobby and #lobby:get_players() == 2
+	if two_players and PVP.GAME.ready_blind and PVP.GAME.enemy.location_type == "loc_ready" then return end
 	PVP.match_log("trace", "Toggling Ready")
 	PVP.GAME.ready_blind = not PVP.GAME.ready_blind
 	PVP.GAME.ready_blind_text = PVP.GAME.ready_blind and localize("b_unready") or localize("b_ready")
@@ -98,7 +102,9 @@ G.FUNCS.skip_blind = function(e)
 		-- RLOG's skip_blind opcode is now recorded once, generically, by
 		-- BalatroMultiplayerAPI/api/replay/generic_codes.lua's own
 		-- G.FUNCS.skip_blind hook -- nothing left to do here.
-
+	end
+	-- A replayed run has no lobby code, but a rejoin goes on with its counters.
+	if PVP.LOBBY.code or PVP.SP.playback_gamemode then
 		--Update the furthest blind
 		local temp_furthest_blind = 0
 		if G.GAME.round_resets.blind_states.Big == "Skipped" then
@@ -112,7 +118,7 @@ G.FUNCS.skip_blind = function(e)
 		PVP.GAME.furthest_blind = (temp_furthest_blind > PVP.GAME.furthest_blind) and temp_furthest_blind
 			or PVP.GAME.furthest_blind
 
-		PVP.ACTIONS.set_furthest_blind(PVP.GAME.furthest_blind)
+		if PVP.LOBBY.code then PVP.ACTIONS.set_furthest_blind(PVP.GAME.furthest_blind) end
 	end
 end
 

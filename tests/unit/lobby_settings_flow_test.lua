@@ -31,6 +31,8 @@ end
 for _, name in ipairs({ "vanilla", "expanded", "sandbox", "minorleague", "majorleague", "traditional" }) do
 	dofile("rulesets/" .. name .. ".lua")
 end
+dofile("layers/almanac.lua")
+dofile("rulesets/zz_almanac.lua")
 MPAPI.Layer("more_lives", { lobby_settings = { starting_lives = { default = 6 } } })
 PVP.Ruleset({ key = "balanced", layers = { "more_lives" } })
 dofile("lib/lobby_settings.lua")
@@ -56,6 +58,23 @@ local function reset(key)
 end
 
 PVP._pvp_kind, PVP._pvp_gamemode = "private", "pvp_nemesis"
+-- A completed Almanac match leaves its drafted back in the lobby. Switching
+-- rulesets must clear it even for a guest whose Different Decks pick is local.
+fresh()
+PVP.LOBBY.code = "ABCDE"
+set("deck_mode", "different")
+switch(1)
+assert(metadata.ruleset == R.ALMANAC and metadata.shared_pvp_rules and not metadata.different_decks)
+PVP.LOBBY.config.back, PVP.LOBBY.deck.back = "b_mp_almanac", "b_mp_almanac"
+switch(-1)
+assert(metadata.ruleset == R.EXPANDED and not metadata.shared_pvp_rules and metadata.different_decks)
+assert(metadata.deck == "Red Deck" and PVP.LOBBY.deck.back == "Red Deck", "host kept the Almanac back")
+lobby.is_host = false
+PVP.LOBBY.deck.back = "b_mp_almanac"
+PVP.mirror_lobby_metadata(lobby)
+assert(PVP.LOBBY.deck.back == "Red Deck", "guest kept the Almanac back")
+lobby.is_host = true
+
 fresh()
 set("the_order", true) -- Explicitly choose even though it's the base default.
 switch(-2)
@@ -145,4 +164,55 @@ for _, policy in ipairs({
 }) do
 	assert(not pcall(PVP.resolve_lobby_settings, {}, {}, policy))
 end
+-- Render the deck picker and its settings from the same lobby, before and after a ruleset change.
+local dictionary = dofile("localization/en-us.lua").misc.dictionary
+localize = function(key) return dictionary[key] or key end
+local button, cycle, opened
+MPAPI.Party.kind_known = function() return true end
+MPAPI.Party.is_party_lobby = function() return false end
+MPAPI.disableable_button = function(args) button = args; return { node = {} } end
+create_option_cycle = function(args) cycle = args; return {} end
+F.setup_run = function() opened = true end
+SMODS = { stake_from_index = noop }
+PVP.UTILS = { get_deck_key_from_name = noop }
+PVP.is_matchmaking = function() return false end
+PVP.lobby = { ref = lobby, buttons = setmetatable({}, { __index = function() return { node = {} } end }) }
+dofile("ui/lobby/code.lua")
+dofile("ui/lobby/controls.lua")
+local O = PVP.lobby_opts
+local function deck_pane()
+	PVP.lobby.build_controls()
+	O.state.focus = "deck_mode"
+	O.setting_row(PVP.lobby_setting("deck_mode"), O.context())
+	local texts = {}
+	for _, row in ipairs(O.build_pane().nodes) do
+		for _, node in ipairs(row.nodes or {}) do
+			texts[#texts + 1] = node.config.text
+		end
+	end
+	return table.concat(texts, "\n")
+end
+fresh()
+PVP.LOBBY.deck.back = "Blue Deck"
+switch(1)
+for _, host in ipairs({ true, false }) do
+	lobby.is_host = host
+	local pane = deck_pane()
+	assert(table.concat(button.label, "/") == "Almanac/Stake Draft" and not button.enabled())
+	F.lobby_choose_deck()
+	assert(not opened and PVP.LOBBY.deck.back == "Blue Deck")
+	assert(#cycle.options == 1 and cycle.options[1] == "Fixed" and cycle.setting_values[1] == "select")
+	assert(pane:find(dictionary.k_pvp_set_deck_mode_desc_almanac, 1, true))
+	assert(pane:find("Locked by  \nAlmanac", 1, true) and not pane:find(dictionary.k_pvp_opt_need_server_referee, 1, true))
+end
+lobby.is_host = true
+switch(-1)
+local pane = deck_pane()
+assert(button.label[1] == "Blue Deck" and button.enabled() and cycle.options[1] == "Select")
+assert(pane:find(dictionary.k_pvp_set_deck_mode_desc, 1, true) and pane:find(dictionary.k_pvp_opt_need_server_referee, 1, true))
+F.lobby_choose_deck()
+assert(opened)
+PVP.LOBBY.config.deck_mode = PVP.DeckMode.DRAFT
+PVP.lobby.build_controls()
+assert(table.concat(button.label, "/") == "Deck/Draft" and not button.enabled())
 print("Lobby settings flow passed")

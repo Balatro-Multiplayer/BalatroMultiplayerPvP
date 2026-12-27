@@ -5,6 +5,11 @@ G.FUNCS.start_run = function(e, args)
 	if PVP.LOBBY.code then
 		if not args.mp_start then
 			G.FUNCS.exit_overlay_menu()
+			local back = args.challenge and "Challenge Deck" or (args.deck and args.deck.name) or G.GAME.viewed_back.name
+			if not PVP.lobby_back_allowed(back) then
+				PVP.UI.UTILS.overlay_message(localize("k_almanac_ruleset_required"))
+				return
+			end
 			local chosen_stake = args.stake
 			if PVP.DECK.MAX_STAKE > 0 and chosen_stake > PVP.DECK.MAX_STAKE then
 				PVP.UI.UTILS.overlay_message(
@@ -14,16 +19,12 @@ G.FUNCS.start_run = function(e, args)
 				chosen_stake = PVP.DECK.MAX_STAKE
 			end
 			if PVP.LOBBY.is_host then
-				PVP.LOBBY.config.back = args.challenge and "Challenge Deck"
-					or (args.deck and args.deck.name)
-					or G.GAME.viewed_back.name
+				PVP.LOBBY.config.back = back
 				PVP.LOBBY.config.stake = chosen_stake
 				PVP.LOBBY.config.sleeve = G.viewed_sleeve
 				PVP.LOBBY.config.challenge = args.challenge and args.challenge.id or ""
 			end
-			PVP.LOBBY.deck.back = args.challenge and "Challenge Deck"
-				or (args.deck and args.deck.name)
-				or G.GAME.viewed_back.name
+			PVP.LOBBY.deck.back = back
 			PVP.LOBBY.deck.stake = chosen_stake
 			PVP.LOBBY.deck.sleeve = G.viewed_sleeve
 			PVP.LOBBY.deck.challenge = args.challenge and args.challenge.id or ""

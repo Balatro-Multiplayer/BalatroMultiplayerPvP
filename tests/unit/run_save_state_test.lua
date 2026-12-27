@@ -28,14 +28,19 @@ PVP.GAME.round_sync = { lobby = { send = function() end } }
 assert(registered.hooks.save().round_sync == nil, "leaves out the round sync, which holds the live lobby object")
 assert(PVP.GAME.round_sync ~= nil, "and keeps it in the live state")
 PVP.GAME.round_sync = nil
+PVP.GAME.entry_sync = { choice = "ready", lobby = { send = function() end }, retry_in = 1 }
+assert(registered.hooks.save().entry_sync == nil, "leaves out the blind entry retry, which holds the live lobby object")
+assert(PVP.GAME.entry_sync ~= nil, "and keeps it in the live state")
+PVP.GAME.entry_sync = nil
 in_session = false
 assert(registered.hooks.save() == nil, "gives nothing outside a session")
 
 -- load: the saved match state goes over a fresh match, so nothing of the live state is kept.
-PVP.GAME = { lives = 1, timer = 99, next_blind_context = "live", watched_leftover = true }
+PVP.GAME = { lives = 1, timer = 99, next_blind_context = "live", entry_sync = "live", watched_leftover = true }
 registered.hooks.load({ lives = 3, enemy = { score = "7" }, ante_key = "k" })
 assert(PVP.GAME.lives == 3 and PVP.GAME.enemy.score == "7" and PVP.GAME.ante_key == "k", "saved values are back")
 assert(PVP.GAME.timer == 120, "a value the save does not hold is the fresh-match default")
 assert(PVP.GAME.watched_leftover == nil, "and a key only the live state had is gone")
 assert(PVP.GAME.next_blind_context == nil, "and the blind button is not kept from the other run")
+assert(PVP.GAME.entry_sync == nil, "and the blind entry retry is not kept either")
 print("run_save_state_test: ok")

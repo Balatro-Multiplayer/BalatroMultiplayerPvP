@@ -5,7 +5,11 @@ it's the cheapest way we have to see a multiplayer change happen on two screens
 without two humans clicking through a lobby.
 
 ```sh
+bash scripts/run_pair.sh pair_almanac     # ~2 min
 bash scripts/run_pair.sh pair_pvp_blind   # ~1 min
+bash scripts/run_pair.sh pair_almanac_stakes  # Planet variant; screenshots in run dir
+BMP_STAKE_VARIANT=spectral bash scripts/run_pair.sh pair_almanac_stakes
+BMP_STAKE_VARIANT=neither bash scripts/run_pair.sh pair_almanac_stakes
 ```
 
 ## what it does
@@ -28,12 +32,29 @@ bash scripts/run_pair.sh pair_pvp_blind   # ~1 min
   takes a list, and every role's STATE is diffed against the first's.
   `party_roster_reveal` runs four, through the votes and Draft to the first blind (~40s).
 
+## a player drops out
+
+`pair_disconnect` takes one player out of a live match and checks it comes out as if
+they had stayed. it fails on any of the disconnect bugs it was written from.
+
+```sh
+bash scripts/run_pair.sh pair_disconnect                             # offline in the PvP blind
+BMP_AWAY=crash BMP_AT=shop bash scripts/run_pair.sh pair_disconnect
+BMP_AWAY=quit BMP_AT=timer bash scripts/run_pair.sh pair_disconnect
+```
+
+the options are at the top of the scenario. it only uses real actions (no
+`P.jump_to_pvp`): a rejoin replays the server's log of the run, and a fixture isn't in it.
+offline is the client closing its socket and dialling a dead port, so a message lost
+in a half-open connection isn't covered.
+
 ## what's real and what's a fixture
 
-real: login, lobby, ready/start, the server's stake Draft, cash out and shop,
-the referee, and every played hand. fake: `P.jump_to_pvp` sets the ante and
-skips Small/Big so we land on the PvP boss. it tells the referee the ante via
-`PVP.ACTIONS.set_ante`, as `ease_ante` would.
+real: login, lobby, ready/start, the server's stake Draft, Almanac deck drafts,
+the ante-3 cash out and shop, shared-rule offers and locks, the referee, and every
+played hand. fake: `P.jump_to_pvp` sets the ante and skips Small/Big so we land
+on the PvP boss. it tells the referee the ante via `PVP.ACTIONS.set_ante`, which
+the rules gate depends on.
 
 the host plays five leftmost cards, the guest plays one. with a shared seed and
 identical hands every blind was a tie, which proves nothing about lives.
@@ -59,4 +80,7 @@ identical hands every blind was a tie, which proves nothing about lives.
 
 - both clients share one Balatro profile dir. don't build save/reload checks on
   this yet.
+- rule effects aren't asserted, only which rules got settled. Manacle's hand
+  size is the obvious first check.
+- matching rule picks aren't forced. each side locks the first of its own offer and they just happened to differ.
 - macOS only, one pair at a time, and the reused DB collects throwaway accounts.

@@ -16,6 +16,28 @@ assert(listed and dir, "pair scenarios run under scripts/run_pair.sh")
 
 local P = { role = role, roles = roles }
 
+-- Tile the windows so a person can watch: role i of n gets the i-th vertical strip of the
+-- screen (host left, guest right for a pair). BMP_NO_TILE=1 leaves the window alone.
+if os.getenv("BMP_NO_TILE") ~= "1" then
+	pcall(function()
+		local index = 1
+		for i, name in ipairs(roles) do
+			if name == role then index = i end
+		end
+		local _, _, flags = love.window.getMode()
+		local width, height = love.window.getDesktopDimensions(flags.display)
+		local strip = math.floor(width / #roles)
+		love.window.updateMode(strip, height - 60, {
+			fullscreen = false,
+			borderless = false,
+			resizable = true,
+			x = (index - 1) * strip,
+			y = 30,
+		})
+		if love.resize then love.resize(love.graphics.getDimensions()) end
+	end)
+end
+
 local function path(name)
 	return dir .. "/" .. name
 end
@@ -126,7 +148,26 @@ function P.lobby(gamemode, configure)
 			end,
 			timeout = 20,
 			run = function()
-				if configure then configure(PVP.LOBBY.config) end
+				if configure then
+					local config = PVP.LOBBY.config
+					configure(config)
+					-- Lobby settings are rebuilt from the player's choices, so a value written
+					-- straight into config is lost. Record each edited setting as a choice.
+					if PVP.LOBBY_SETTINGS and PVP.resolve_current_lobby_settings then
+						PVP.LOBBY.setting_choices = PVP.LOBBY.setting_choices or {}
+						for _, setting in ipairs(PVP.LOBBY_SETTINGS) do
+							PVP.LOBBY.setting_choices[setting.key] = PVP.lobby_setting_get(setting, config)
+						end
+						PVP.resolve_current_lobby_settings()
+						P.note(
+							("lobby config: pvp_start_round=%s timer=%s timer_base_seconds=%s"):format(
+								tostring(config.pvp_start_round),
+								tostring(config.timer),
+								tostring(config.timer_base_seconds)
+							)
+						)
+					end
+				end
 				lobby():set_metadata(PVP.pvp_lobby_metadata(gamemode, PVP.LobbyAccess.PRIVATE))
 				P.put("lobby", lobby().code)
 			end,
@@ -194,7 +235,8 @@ end
 
 -- Fixture: from a blind select, jump to this ante with Small and Big already
 -- skipped, so the next blind is the PvP boss. The referee hears the ante as it
--- would from ease_ante. The blind select rebuilds on the next update.
+-- would from ease_ante. The blind select rebuilds once anything gating
+-- update_blind_select (the Almanac draft) lets it through.
 function P.jump_to_pvp(ante)
 	return {
 		run = function()
@@ -257,6 +299,30 @@ local function find_button(id)
 	end
 end
 
+-- The shop's own setup (Game:update_shop) ends with an event that waits for the
+-- shop to finish sliding in, then reads G.shop. Next Round's toggle_shop removes
+-- G.shop, so a click before that event runs crashes the game ("attempt to index
+-- field 'shop'"). Its button exists from the first frame; a player can't reach it
+-- that soon, a script can. Click only once the shop has stood still for a moment.
+local shop_settled_at
+local function shop_settled()
+	local shop = G.shop
+	if not (shop and shop.alignment.offset.y == -5.3 and math.abs(shop.T.y - shop.VT.y) < 0.05) then
+		shop_settled_at = nil
+		return false
+	end
+	shop_settled_at = shop_settled_at or love.timer.getTime()
+	return love.timer.getTime() - shop_settled_at >= 1.5
+end
+P.shop_settled = shop_settled
+
+local function leave_round()
+	if G.CONTROLLER.locked then return end
+	local button = G.STATE == G.STATES.ROUND_EVAL and find_button("cash_out_button")
+		or G.STATE == G.STATES.SHOP and shop_settled() and find_button("next_round_button")
+	if button then button:click() end
+end
+
 -- From round eval: cash out and leave the shop, until the next blind select or
 -- until stop() (e.g. an overlay that gates the shop).
 function P.next_round(stop)
@@ -264,24 +330,42 @@ function P.next_round(stop)
 		until_ = function()
 			P.note_state()
 			if stop and stop() then return true end
-			if not G.CONTROLLER.locked then
-				local button = G.STATE == G.STATES.ROUND_EVAL and find_button("cash_out_button")
-					or G.STATE == G.STATES.SHOP and find_button("next_round_button")
-				if button then button:click() end
-			end
+			leave_round()
 			return G.STATE == G.STATES.BLIND_SELECT and G.blind_select_opts ~= nil
 		end,
 		timeout = 60,
 	}
 end
 
--- Readies for the PvP boss, runs any between steps, then
+-- Plays `cards` leftmost cards. The state and hands_left change a few frames after a
+-- play, so played_at keeps it to one play per hand.
+local played_at
+local function play_hand(cards)
+	local left = G.GAME.current_round.hands_left
+	if G.STATE ~= G.STATES.SELECTING_HAND then played_at = nil end
+	if
+		G.STATE == G.STATES.SELECTING_HAND
+		and left > 0
+		and left ~= played_at
+		and #G.hand.cards > 0
+		and not G.CONTROLLER.locked
+	then
+		played_at = left
+		G.hand:unhighlight_all()
+		for i = 1, math.min(cards, #G.hand.cards) do
+			G.hand:add_to_highlighted(G.hand.cards[i], true)
+		end
+		P.note("play hand, hands_left=" .. left)
+		G.FUNCS.play_cards_from_highlighted()
+	end
+end
+
+-- Readies for the PvP boss, runs any between steps (e.g. a rule pick), then
 -- plays leftmost-card hands until the round resolves on this side. Real cards,
 -- real scoring, real referee. Host plays five cards, guest one, so the shared
 -- seed doesn't make every blind a tie.
 function P.play_pvp_blind(between)
 	local cards = role == "host" and 5 or 1
-	local played_at
 	local ready = {
 		until_ = function()
 			local button = boss_button()
@@ -303,24 +387,7 @@ function P.play_pvp_blind(between)
 		wait = 0.2,
 		until_ = function()
 			P.note_state()
-			-- The state and hands_left change a few frames after a play, so
-			-- played_at keeps it to one play per hand.
-			local left = G.GAME.current_round.hands_left
-			if
-				G.STATE == G.STATES.SELECTING_HAND
-				and left > 0
-				and left ~= played_at
-				and #G.hand.cards > 0
-				and not G.CONTROLLER.locked
-			then
-				played_at = left
-				G.hand:unhighlight_all()
-				for i = 1, math.min(cards, #G.hand.cards) do
-					G.hand:add_to_highlighted(G.hand.cards[i], true)
-				end
-				P.note("play hand, hands_left=" .. G.GAME.current_round.hands_left)
-				G.FUNCS.play_cards_from_highlighted()
-			end
+			play_hand(cards)
 			return G.STATE == G.STATES.ROUND_EVAL or G.STATE == G.STATES.SHOP or G.STATE == G.STATES.GAME_OVER
 		end,
 		timeout = 180,
@@ -330,14 +397,85 @@ function P.play_pvp_blind(between)
 	})
 end
 
+-- The button with this callback anywhere inside a UIBox.
+function P.find_by_callback(box, name)
+	local function walk(node)
+		if node.config.button == name then return node end
+		for _, child in pairs(node.children) do
+			local found = walk(child)
+			if found then return found end
+		end
+	end
+	return box and box.UIRoot and walk(box.UIRoot)
+end
+
+function P.locked()
+	for _, held in pairs(G.CONTROLLER.locks) do
+		if held then return true end
+	end
+	return G.CONTROLLER.locked
+end
+
+local function skip_pack()
+	for _, box in ipairs(G.I.UIBOX) do
+		local button = P.find_by_callback(box, "skip_booster")
+		if button then return button:click() end
+	end
+end
+
+-- Plays with real buttons only, so a rejoin can replay it: skips Small and Big (or
+-- fails Small with one-card hands), readies for the PvP boss, plays it, leaves the
+-- shop, and so on until stop().
+function P.play_until(stop, fail_small)
+	return {
+		timeout = 400,
+		until_ = function()
+			P.note_state()
+			if stop() or G.STATE == G.STATES.GAME_OVER then return true end
+			if P.locked() then return false end
+			if G.pack_cards and G.pack_cards.cards and G.pack_cards.cards[1] then
+				skip_pack()
+			elseif G.STATE == G.STATES.BLIND_SELECT and G.blind_select_opts then
+				local deck = G.GAME.blind_on_deck
+				if deck == "Boss" then
+					local button = boss_button()
+					if button and button.config.button == "mp_toggle_ready" and not PVP.GAME.ready_blind then
+						button:click()
+					end
+				elseif deck then
+					local callback = fail_small and "select_blind" or "skip_blind"
+					local button = P.find_by_callback(G.blind_select_opts[deck:lower()], callback)
+					if button then button:click() end
+				end
+			else
+				leave_round()
+				play_hand(role == "host" and not fail_small and 5 or 1)
+			end
+			return false
+		end,
+	}
+end
+
+-- Plays until this ante's PvP blind is over.
+function P.play_through(ante)
+	return P.play_until(function()
+		return G.GAME.round_resets.ante > ante
+	end)
+end
+
 -- The fields both clients must agree on. Per-player fields are keyed by role
 -- (lives_host, lives_guest), never mine/theirs, so the two lines compare byte for byte.
 local function project()
 	local mine, theirs = PVP.GAME and PVP.GAME.lives, PVP.GAME and PVP.GAME.enemy and PVP.GAME.enemy.lives
+	local draft = G.GAME and G.GAME.almanac_draft
 	return {
 		ante = G.GAME and G.GAME.round_resets and G.GAME.round_resets.ante,
 		lives_host = role == "host" and mine or theirs,
 		lives_guest = role == "guest" and mine or theirs,
+		almanac_offers = P.offers or "-",
+		almanac_acquired = draft and #draft.acquired or "-",
+		shared_rules = P.rules or "-",
+		stake_board = P.stake_board or "-",
 		stake = G.GAME and G.GAME.stake or "-",
 	}
 end

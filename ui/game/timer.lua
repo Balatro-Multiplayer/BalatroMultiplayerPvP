@@ -30,6 +30,14 @@ function G.FUNCS.mp_timer_button(e)
 	end
 end
 
+-- While a player is offline the label counts the seconds they have left to reconnect.
+local timer_label = setmetatable({}, {
+	__index = function()
+		local seconds_left = PVP.disconnect_seconds_left()
+		return seconds_left and localize("k_timer_offline") .. " " .. seconds_left or localize("k_timer")
+	end,
+})
+
 function PVP.UI.timer_hud()
 	if PVP.LOBBY.config.timer then
 		return {
@@ -51,7 +59,8 @@ function PVP.UI.timer_hud()
 						{
 							n = G.UIT.T,
 							config = {
-								text = localize("k_timer"),
+								ref_table = timer_label,
+								ref_value = "text",
 								minh = 0.33,
 								scale = 0.34,
 								colour = G.C.UI.TEXT_LIGHT,
@@ -291,6 +300,7 @@ end
 function G.FUNCS.set_timer_box(e)
 	if PVP.LOBBY.config.timer then
 		update_timer_tooltip(e)
+		e.parent.children[1].children[1].config.colour = PVP.disconnect_seconds_left() and G.C.RED or G.C.UI.TEXT_LIGHT
 		if PVP.GAME.timer_started or PVP.GAME.nemesis_timer_started then
 			e.config.colour = G.C.DYN_UI.BOSS_DARK
 			-- Pulse because why not
@@ -323,6 +333,7 @@ local gameUpdateRef = Game.update
 ---@diagnostic disable-next-line: duplicate-set-field
 function Game:update(dt)
 	gameUpdateRef(self, dt)
+	PVP.PvPTimeout.update()
 
 	-- If I let timer tick only when we're in PVP context
 	-- then big jump of dt will happend between state changes.
@@ -347,6 +358,12 @@ function Game:update(dt)
 
 	-- Bail fast: not an PVP PvP-timer context
 	if G.STATE == G.STATES.GAME_OVER then return end
+	-- Almanac pauses: no tick while the shared-rules pick is open, or while the
+	-- deck draft has an unanswered offer, is applying a pick, or is still owed
+	-- for this ante (ante advanced past last_ante; the gate is about to offer).
+	if PVP.SHARED_RULES.offer then return end
+	local draft = G.GAME and G.GAME.almanac_draft
+	if draft and (draft.pending or draft.busy or G.GAME.round_resets.ante > draft.last_ante) then return end
 	if not PVP.LOBBY.code then return end
 	if not PVP.LOBBY.config.timer then return end
 	if PVP.GAME.timer == 0 then PVP.AnteTimer.settle_offline_run_out() end
@@ -396,8 +413,11 @@ function Game:update(dt)
 		local interactive = not ((G.CONTROLLER.locked and not G.CONTROLLER.locks.frame) or (G.GAME.STOP_USE or 0) > 0)
 		local menu_or_paused = G.SETTINGS.paused or G.OVERLAY_MENU
 
+		-- The player's own PvP hand counts as animation, even with a menu open (lib/pvp_timeout.lua).
+		local own_pvp_hand = is_pvp_timer and PVP.GAME.pvp_hand_resolving
+
 		-- Consume animations time from budget
-		if not (interactive or menu_or_paused) then
+		if own_pvp_hand or not (interactive or menu_or_paused) then
 			PVP.TIMER_ANIMATION_BUDGET = math.max(
 				0,
 				PVP.TIMER_ANIMATION_BUDGET - timer_dt * (animation_budget_restore_rate + animation_budget_decay_rate)
@@ -417,10 +437,10 @@ function Game:update(dt)
 
 	if PVP.GAME.timer == 0 then
 		PVP.GAME.timer_consumed = true
-        -- PvP timer: end PvP immediately as a loss (only when timered by opponent)
+        -- PvP timer: play a random card as a hand (only when timered by opponent)
         if is_pvp_timer then
             if PVP.GAME.nemesis_timer_started then
-                PVP.ACTIONS.fail_pvp_timer()
+                PVP.PvPTimeout.on_run_out()
             end
         -- Old, No-animations: lose a live when timered by opponent
         -- Pressure timers: lose a live regardless
@@ -501,6 +521,8 @@ function G.FUNCS.play_cards_from_highlighted(...)
 	if G.play and G.play.cards[1] then
 		return
 	end
+	-- A hand played after a PvP timer run-out answers it (lib/pvp_timeout.lua).
+	PVP.PvPTimeout.on_hand_played()
 	if PVP.LOBBY.code and PVP.LOBBY.config.timer and not PVP.GAME.timer_consumed then
 		if PVP.is_pvp_boss() then
 			-- PvP timer: Increment timer when hand is played during pvp

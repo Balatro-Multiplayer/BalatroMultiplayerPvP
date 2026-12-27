@@ -53,6 +53,12 @@ function PVP.commit_round_report(report)
 	return true
 end
 
+-- A player who was away has not seen this player's score in the open PvP blind.
+function PVP.resend_round_score()
+	local round = PVP.GAME.round_sync
+	if round and not round.applied then PVP.relay_enemy_info(round.report) end
+end
+
 function PVP.update_round_sync(dt)
 	local round = PVP.GAME.round_sync
 	local lobby = MPAPI.get_current_lobby()
@@ -80,7 +86,13 @@ function PVP.update_round_sync(dt)
 	round.retry_in = RETRY_SECONDS
 	-- A false send leaves the report pending. Even a successful socket write is not
 	-- an acknowledgement: only pvp_round_state can clear it.
-	lobby:action(MPAPI.ActionTypes.pvp_play_hand):send("*", round.report)
+	if lobby:action(MPAPI.ActionTypes.pvp_play_hand):send("*", round.report) == false then
+		round.hud_missed = true
+	elseif round.hud_missed then
+		-- The opponent's HUD gets its score from another message, dropped along with this report.
+		round.hud_missed = false
+		PVP.relay_enemy_info(round.report)
+	end
 end
 
 local function apply(key, from, params)

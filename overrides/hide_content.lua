@@ -26,6 +26,10 @@ function SMODS.injectItems()
 			if not v.mod or v.mod.id ~= PVP.id then table.insert(G.P_CENTER_POOLS[hidden .. "_non_mp"], v) end
 		end
 	end
+	G.P_CENTER_POOLS.Back_without_almanac = {}
+	for _, back in ipairs(G.P_CENTER_POOLS.Back) do
+		if back.key ~= "b_mp_almanac" then table.insert(G.P_CENTER_POOLS.Back_without_almanac, back) end
+	end
 	G.CHALLENGES_non_mp = {}
 	for i, v in ipairs(G.CHALLENGES) do
 		if not v.mod or v.mod.id ~= PVP.id then table.insert(G.CHALLENGES_non_mp, v) end
@@ -36,7 +40,11 @@ end
 local function hook(orig, type)
 	return function(...)
 		local temp = G.P_CENTER_POOLS[type]
-		if PVP.should_hide_mp_content() then G.P_CENTER_POOLS[type] = G.P_CENTER_POOLS[type .. "_non_mp"] end
+		if PVP.should_hide_mp_content() then
+			G.P_CENTER_POOLS[type] = G.P_CENTER_POOLS[type .. "_non_mp"]
+		elseif type == "Back" and not PVP.lobby_back_allowed("b_mp_almanac") then
+			G.P_CENTER_POOLS.Back = G.P_CENTER_POOLS.Back_without_almanac
+		end
 		local results = orig(...)
 		G.P_CENTER_POOLS[type] = temp
 		return results
@@ -87,6 +95,9 @@ local hooks = {
 }
 
 G.UIDEF.run_setup_option = tag_run_setup_cycles(G.UIDEF.run_setup_option)
+if G.UIDEF.run_setup_option_new_model then
+	G.UIDEF.run_setup_option_new_model = hook(tag_run_setup_cycles(G.UIDEF.run_setup_option_new_model), "Back")
+end
 G.FUNCS.change_viewed_back = hide_in_run_setup_cycle(G.FUNCS.change_viewed_back, "Back")
 
 for k, v in pairs(hooks) do
