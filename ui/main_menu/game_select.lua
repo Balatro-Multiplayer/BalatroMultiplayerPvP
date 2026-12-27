@@ -12,26 +12,28 @@ local MODE_COLOUR = PVP.MODE_COLOUR
 -- Practice: one pillar per ruleset; key is the ruleset key and the name is its display name.
 local PRACTICE_MODES = {
 	{ key = PVP.RulesetKey.BALANCED,
-		desc = { "Minor balance", "changes for MP" }, button = "mp_pvp_practice_balanced", colour = HEX(MODE_COLOUR.balanced), chip_row = CHIP_ROW.balanced },
+		desc_keys = { "k_pvp_balanced_1", "k_pvp_balanced_2" }, button = "mp_pvp_practice_balanced", colour = HEX(MODE_COLOUR.balanced), chip_row = CHIP_ROW.balanced },
 	{ key = PVP.RulesetKey.EXPANDED,
-		desc = { "Standardized and", "balanced for MP" }, button = "mp_pvp_practice_expanded", colour = HEX(MODE_COLOUR.expanded), chip_row = CHIP_ROW.expanded },
+		desc_keys = { "k_pvp_private_default", "k_pvp_expanded_1", "k_pvp_expanded_2" }, button = "mp_pvp_practice_expanded", colour = HEX(MODE_COLOUR.expanded), chip_row = CHIP_ROW.expanded },
 	{ key = PVP.RulesetKey.VANILLA,
-		desc = { "Normal Balatro", "with PvP blinds" }, button = "mp_pvp_practice_vanilla", colour = HEX(MODE_COLOUR.vanilla), chip_row = CHIP_ROW.vanilla },
+		desc_keys = { "k_pvp_vanilla_1", "k_pvp_vanilla_2" }, button = "mp_pvp_practice_vanilla", colour = HEX(MODE_COLOUR.vanilla), chip_row = CHIP_ROW.vanilla },
 	{ key = PVP.RulesetKey.SMALLWORLD,
-		desc = { "75% of cards are", "banned at random" }, button = "mp_pvp_practice_smallworld", colour = HEX(MODE_COLOUR.smallworld), chip_row = CHIP_ROW.smallworld },
+		desc_keys = { "k_pvp_smallworld_1", "k_pvp_smallworld_2" }, button = "mp_pvp_practice_smallworld", colour = HEX(MODE_COLOUR.smallworld), chip_row = CHIP_ROW.smallworld },
 }
 
 -- More Modes only creates private games. Parties queue together instead.
-local LOBBY_MODES = {
-	{ key = "pvp_nemesis", name_key = "k_pvp_gamemode_nemesis",
-		desc = { "Face a different", "Nemesis every ante" }, button = "mp_pvp_create_lobby_nemesis", colour = HEX(MODE_COLOUR.nemesis), chip_row = CHIP_ROW.nemesis },
-	{ key = "pvp_royale", name = { "Battle", "Royale" },
-		desc = { "Free for all;", "bottom half lose" }, button = "mp_pvp_create_lobby_royale", colour = HEX(MODE_COLOUR.royale), chip_row = CHIP_ROW.royale },
-	{ key = "pvp_manhunt", name = "Manhunt",
-		desc = { "Hunters team up", "to stop a Runner" }, button = "mp_pvp_create_lobby_manhunt", colour = HEX(MODE_COLOUR.manhunt), chip_row = CHIP_ROW.manhunt },
-	{ key = "pvp_teams", name = "Teams",
-		desc = { "Team vs team;", "best score wins" }, button = "mp_pvp_create_lobby_teams", colour = HEX(MODE_COLOUR.teams), chip_row = CHIP_ROW.teams },
-}
+local function lobby_modes()
+	return {
+		{ key = "pvp_nemesis", name = { localize("k_pvp_gamemode_nemesis"), localize("k_pvp_default") },
+			desc_keys = { "k_pvp_friend_1v1", "k_pvp_rotation_1", "k_pvp_rotation_2" }, button = "mp_pvp_create_lobby_nemesis", colour = HEX(MODE_COLOUR.nemesis), chip_row = CHIP_ROW.nemesis },
+		{ key = "pvp_royale", name = { "Battle", "Royale" },
+			desc_keys = { "k_pvp_royale_1", "k_pvp_royale_2" }, button = "mp_pvp_create_lobby_royale", colour = HEX(MODE_COLOUR.royale), chip_row = CHIP_ROW.royale },
+		{ key = "pvp_manhunt", name_key = "k_pvp_gamemode_manhunt",
+			desc_keys = { "k_pvp_manhunt_1", "k_pvp_manhunt_2" }, button = "mp_pvp_create_lobby_manhunt", colour = HEX(MODE_COLOUR.manhunt), chip_row = CHIP_ROW.manhunt },
+		{ key = "pvp_teams", name_key = "k_pvp_gamemode_teams",
+			desc_keys = { "k_pvp_teams_1", "k_pvp_teams_2" }, button = "mp_pvp_create_lobby_teams", colour = HEX(MODE_COLOUR.teams), chip_row = CHIP_ROW.teams },
+	}
+end
 
 local function stat_box_for(mode, intent)
 	if intent == "create_lobby" then
@@ -50,8 +52,16 @@ local function pillar_name(mode, intent)
 	return mode.name_key and localize(mode.name_key) or mode.name
 end
 
+local function pillar_description(mode)
+	local lines = {}
+	for i, key in ipairs(mode.desc_keys) do
+		lines[i] = localize(key)
+	end
+	return lines
+end
+
 local function build_items(intent)
-	local modes = intent == "create_lobby" and LOBBY_MODES or PRACTICE_MODES
+	local modes = intent == "create_lobby" and lobby_modes() or PRACTICE_MODES
 	local items = {}
 	for _, mode in ipairs(modes) do
 		items[#items + 1] = {
@@ -66,7 +76,7 @@ local function build_items(intent)
 				bg_colour = mix_colours(mode.colour, G.C.BLACK, 0.3),
 				outline_colour = mode.colour,
 			}),
-			description = MPAPI.ui_pillar_description_box({ lines = mode.desc, minh = 1.3 }),
+			description = MPAPI.ui_pillar_description_box({ lines = pillar_description(mode), minh = 1.3 }),
 			stat_box = stat_box_for(mode, intent),
 		}
 	end

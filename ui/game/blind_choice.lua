@@ -34,17 +34,16 @@ function create_UIBox_blind_choice(type, run_info)
 		G.GAME.orbital_choices[G.GAME.round_resets.ante] = G.GAME.orbital_choices[G.GAME.round_resets.ante] or {}
 
 		if not G.GAME.orbital_choices[G.GAME.round_resets.ante][type] then
-			local _poker_hands = {}
-			if PVP.should_use_the_order() then
-				_poker_hands = PVP.sorted_hand_list()
-			else
+			-- Use the same hand as vanilla blind selection. A nil result leaves the pick to us.
+			local hand = MPAPI.orbital_hand()
+			if not hand then
+				local _poker_hands = {}
 				for k, v in pairs(G.GAME.hands) do
 					if SMODS.is_poker_hand_visible(k) then _poker_hands[#_poker_hands + 1] = k end
 				end
+				hand = pseudorandom_element(_poker_hands, pseudoseed("orbital"))
 			end
-
-			G.GAME.orbital_choices[G.GAME.round_resets.ante][type] =
-				pseudorandom_element(_poker_hands, pseudoseed("orbital"))
+			G.GAME.orbital_choices[G.GAME.round_resets.ante][type] = hand
 		end
 
 		if

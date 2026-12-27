@@ -224,7 +224,8 @@ end
 G.FUNCS.mp_pvp_party_tooltip = function(e)
 	local group = MPAPI.matchmaking.group
 	e.config.on_demand_tooltip = { text = {
-		localize("k_pvp_matchmaking_party_hint"),
+		localize("k_pvp_party_1") .. " " .. localize("k_pvp_party_2"),
+		localize("k_pvp_party_3"),
 		localize("b_players") .. ": " .. group.MIN_SIZE .. "-" .. group.MAX_SIZE,
 	} }
 	e.config.func = nil

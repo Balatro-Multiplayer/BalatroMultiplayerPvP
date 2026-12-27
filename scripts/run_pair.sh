@@ -12,6 +12,9 @@
 # BMP_SERVER_DIR/compose.local.yml and left running.
 # Env: BALATRO_DIR, BMP_SERVER_DIR (default .context/BalatroMultiplayerServer),
 # SCENARIO_TIMEOUT (seconds, default 300).
+#
+# A scenario can end a client mid-match: P.put("kill", role) kills that role's game,
+# and P.put("relaunch", seconds) before it starts the game again with BMP_REJOIN=1.
 set -euo pipefail
 
 NAME="${1:?usage: run_pair.sh <scenario>}"
@@ -23,6 +26,8 @@ SERVER_DIR="${BMP_SERVER_DIR:-$REPO/.context/BalatroMultiplayerServer}"
 HEALTH="http://127.0.0.1:7350/healthcheck"
 TIMEOUT="${SCENARIO_TIMEOUT:-300}"
 pids=()
+killed=
+relaunched=
 dev_link=
 
 die() {
@@ -35,7 +40,7 @@ die() {
 read -r -a ROLES <<<"$(sed -n 's/^-- roles: *//p' "$REPO/tests/scenarios/$NAME.lua" | head -1)"
 [[ ${#ROLES[@]} -gt 0 ]] || ROLES=(host guest)
 for role in "${ROLES[@]}"; do [[ "$role" =~ ^[A-Za-z0-9_]+$ ]] || die "bad role $role"; done
-[[ -f "$GAME_DIR/run_lovely_macos.sh" ]] || die "missing $GAME_DIR/run_lovely_macos.sh"
+[[ -f "$GAME_DIR/liblovely.dylib" ]] || die "Lovely is not installed in $GAME_DIR"
 [[ "$(cd "$MODS/MultiplayerPvP" 2>/dev/null && pwd -P)" == "$REPO" ]] ||
   die "Mods/MultiplayerPvP must link $REPO"
 if pgrep -f 'Balatro.app/Contents/MacOS/love' >/dev/null; then die "Balatro is already running"; fi
@@ -70,12 +75,10 @@ RUN_DIR="$(mktemp -d "${TMPDIR:-/tmp}/bmp-pair.XXXXXX")"
 RUN_ID="${RUN_DIR##*/}"
 touch "$RUN_DIR/started"
 
-# Kill only this run's games: each launch script's child, then the script.
+# Kill only this run's games.
 cleanup() {
   local pid
   for pid in ${pids[@]+"${pids[@]}"}; do
-    [[ -n "$pid" ]] || continue
-    pkill -KILL -P "$pid" 2>/dev/null || true
     kill -KILL "$pid" 2>/dev/null || true
   done
   [[ -z "$dev_link" ]] || rm -f "$dev_link"
@@ -89,17 +92,43 @@ trap 'exit 143' TERM
 server_up
 dev_mod
 
+# The last launch's scenario run id for a role.
+run_of() {
+  if [[ "$1" == "$relaunched" ]]; then printf '%s-rejoin-%s' "$RUN_ID" "$1"; else printf '%s-%s' "$RUN_ID" "$1"; fi
+}
+
+launch() {
+  local role="$1" run
+  run="$(run_of "$role")"
+  (
+    cd "$GAME_DIR"
+    BMP_SCENARIO="$SELECTOR" BMP_SCENARIO_QUIT=1 BMP_SCENARIO_RUN_ID="$run" \
+      BMP_IMPERSONATE_NAME="pair-$role-${RUN_ID##*.}" BMP_ROLE="$role" BMP_ROLES="${ROLES[*]}" BMP_PAIR_DIR="$RUN_DIR" \
+      BMP_REJOIN="${relaunched:+1}" DYLD_INSERT_LIBRARIES="$GAME_DIR/liblovely.dylib" \
+      exec ./Balatro.app/Contents/MacOS/love
+  ) >"$RUN_DIR/$run.launch.log" 2>&1 &
+  pids+=($!)
+}
+
 # Fresh test accounts (Device login via the Dev mod) per role and run, so no
 # account has a seat left over from a killed run (the Reconnect prompt).
 for role in "${ROLES[@]}"; do
-  BMP_SCENARIO="$SELECTOR" BMP_SCENARIO_QUIT=1 BMP_SCENARIO_RUN_ID="$RUN_ID-$role" \
-    BMP_IMPERSONATE_NAME="pair-$role-${RUN_ID##*.}" BMP_ROLE="$role" BMP_ROLES="${ROLES[*]}" BMP_PAIR_DIR="$RUN_DIR" \
-    bash "$GAME_DIR/run_lovely_macos.sh" >"$RUN_DIR/$role.launch.log" 2>&1 &
-  pids+=($!)
+  launch "$role"
   sleep 2 # Lovely names logs by the second; same-second launches share one file.
 done
 
 for ((second = 0; second < TIMEOUT; second++)); do
+  if [[ -z "$killed" && -f "$RUN_DIR/value.kill" ]]; then
+    killed="$(cat "$RUN_DIR/value.kill")"
+    for i in "${!ROLES[@]}"; do
+      if [[ "${ROLES[$i]}" == "$killed" ]]; then kill -KILL "${pids[$i]}"; fi
+    done
+    if [[ -f "$RUN_DIR/value.relaunch" ]]; then
+      sleep "$(cat "$RUN_DIR/value.relaunch")"
+      relaunched="$killed"
+      launch "$killed"
+    fi
+  fi
   running=0
   for pid in ${pids[@]+"${pids[@]}"}; do
     if kill -0 "$pid" 2>/dev/null; then running=1; fi
@@ -111,7 +140,8 @@ done
 
 # Each game writes its own Lovely log; the START line's run id says whose it is.
 results() {
-  local role="$1" start="BMP_SCENARIO START $SELECTOR run=$RUN_ID-$1" log candidate
+  local role="$1" log candidate start
+  start="BMP_SCENARIO START $SELECTOR run=$(run_of "$1")"
   for candidate in "$MODS/lovely/log/"*; do
     [[ -f "$candidate" && "$candidate" -nt "$RUN_DIR/started" ]] || continue
     if grep -Fq "$start" "$candidate"; then log="$candidate"; fi
@@ -125,6 +155,14 @@ results() {
   sed "s/^/$role | /" "$RUN_DIR/$role.results"
   grep '^BMP_SCENARIO STATE ' "$RUN_DIR/$role.results" >"$RUN_DIR/$role.state" || true
 }
+
+# A role killed for good has no results.
+if [[ -n "$killed" && -z "$relaunched" ]]; then
+  for i in "${!ROLES[@]}"; do
+    if [[ "${ROLES[$i]}" == "$killed" ]]; then unset "ROLES[$i]"; fi
+  done
+  ROLES=("${ROLES[@]}")
+fi
 
 failed=0
 for role in "${ROLES[@]}"; do

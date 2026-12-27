@@ -156,8 +156,9 @@ local party = control("mp_pvp_create_lobby_party")
 assert(party.label[1] == "MATCHMAKING PARTY")
 G.FUNCS[party.func]({ config = party })
 assert(party.on_demand_tooltip.text[1]:find("Queue together") and not party.func)
+assert(party.on_demand_tooltip.text[2] == localize("k_pvp_party_3"))
 local group = MPAPI.matchmaking.group
-assert(party.on_demand_tooltip.text[2]:find(group.MIN_SIZE .. "-" .. group.MAX_SIZE, 1, true))
+assert(party.on_demand_tooltip.text[3]:find(group.MIN_SIZE .. "-" .. group.MAX_SIZE, 1, true))
 created = nil
 press("mp_pvp_create_lobby_party")
 assert(not overlay and created and MPAPI.Party.created == created and not PVP._pvp_gamemode)

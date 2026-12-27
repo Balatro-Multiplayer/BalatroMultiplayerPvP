@@ -26,6 +26,11 @@ MPAPI.Joker({
 	receive = function(self, context)
 		local discards = context.data
 		PVP.RLOG.record(MPAPI.OPCODE.NET_PIZZA, discards, "action:netPizza,discards:" .. tostring(discards))
+		-- Still in the PvP blind: hold it until after our own ante-up (overrides/game.lua), which would clear it.
+		if G.after_pvp then
+			PVP.GAME.pizza_pending = (PVP.GAME.pizza_pending or 0) + discards
+			return
+		end
 		PVP.GAME.pizza_discards = PVP.GAME.pizza_discards + discards
 		G.GAME.round_resets.discards = G.GAME.round_resets.discards + discards
 		ease_discard(discards)

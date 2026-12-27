@@ -27,6 +27,7 @@ local function setup(lives, forgiveness)
 			timer_consumed = true,
 			timers_forgiven = 0,
 			nemesis_timer_started = true,
+			enemy = {},
 		},
 		ACTIONS = {
 			fail_timer = function()
@@ -36,8 +37,9 @@ local function setup(lives, forgiveness)
 				table.insert(announced, time)
 				announced.rejoined = rejoined
 			end,
-			announce_ante_timer = function(time)
+			announce_ante_timer = function(time, rejoined)
 				announced.start = time
+				announced.start_rejoined = rejoined
 			end,
 		},
 	}
@@ -45,12 +47,14 @@ local function setup(lives, forgiveness)
 end
 
 setup(3)
+PVP.GAME.timer_resent = true
 PVP.AnteTimer.on_run_out()
 check("run-out costs a life", failed, 1)
 check("timer restarts at the base time", PVP.GAME.timer, 150)
 check("restarted timer can tick again", PVP.GAME.timer_consumed, false)
 check("timered side stays timered", PVP.GAME.nemesis_timer_started, true)
 check("opponent is told the restart", announced[1], 150)
+check("a run-out leaves no resend to wait for", PVP.GAME.timer_resent, false)
 
 setup(1)
 PVP.AnteTimer.on_run_out()
@@ -93,6 +97,7 @@ PVP.GAME.timer_started = true
 PVP.GAME.timer = 88
 PVP.AnteTimer.on_opponent_back()
 check("waiting side resends its start", announced.start, 88)
+check("waiting side marks the resend as rejoined", announced.start_rejoined, true)
 
 setup(2)
 PVP.GAME.nemesis_timer_started = false
@@ -119,6 +124,40 @@ setup(2)
 PVP.LOBBY.config.team_based = true
 PVP.AnteTimer.on_run_out()
 check("teams, lives left in the pool: restart sent", #announced, 1)
+
+-- The timered player is offline when the waiting side's copy runs out.
+local function offline_run_out(opponent_lives, changes)
+	changes = changes or {}
+	setup(3, changes.forgiveness)
+	PVP.GAME.timer_started, PVP.GAME.nemesis_timer_started = true, false
+	local settled
+	PVP.REF = { players = { me = { lives = 3 }, opponent = { lives = opponent_lives } } }
+	PVP.referee_on_fail_timer = function(id)
+		settled = id
+	end
+	MPAPI = {
+		get_current_lobby = function()
+			return {
+				is_host = true,
+				player_id = "me",
+				get_players = function()
+					return { { id = "me" }, { id = "opponent", is_away = not changes.online } }
+				end,
+			}
+		end,
+	}
+	PVP.GAME.enemy.timer_run_out_reported = changes.reported
+	if changes.restarted then PVP.AnteTimer.receive_restart(150) end
+	PVP.AnteTimer.settle_offline_run_out()
+	return settled
+end
+check("offline on the last life: the run-out is settled", offline_run_out(1), "opponent")
+check("offline with lives left: the disconnect timer decides", offline_run_out(2), nil)
+check("online: the player reports their own run-out", offline_run_out(1, { online = true }), nil)
+check("offline run-out still forgiven", offline_run_out(1, { forgiveness = 1 }), nil)
+check("offline, forgiveness used up", offline_run_out(1, { forgiveness = 1, restarted = true }), "opponent")
+check("dropped after reporting the run-out: not charged again", offline_run_out(1, { reported = true }), nil)
+check("restarted since: the next run-out is settled", offline_run_out(1, { reported = true, restarted = true }), "opponent")
 
 if failures > 0 then
 	os.exit(1)

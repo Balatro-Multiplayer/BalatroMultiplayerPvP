@@ -591,7 +591,7 @@ return {
 			k_attrition = "Logoramento",
 			k_weekly = "Settimanale",
 			k_weekly_description = "Delle regole speciali che cambiano ad intervallo settimanale o bisettimanale. Immagino dovrai scoprire cosa fanno! Attualmente: ",
-			k_smallworld = "Small World",
+			k_smallworld = "Smallworld",
 			k_smallworld_description = "Delle regole pesantemente sperimentali, dove 3/4 di tutto è bandito\n a caso per qualche motivo",
 			k_destabilized = "Destabilizzato",
 			k_oops_ex = "Aww, dang it!",

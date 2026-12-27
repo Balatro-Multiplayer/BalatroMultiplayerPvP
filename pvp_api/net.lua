@@ -27,6 +27,46 @@ local function broadcast(key, params)
 	end
 end
 
+-- Results the referee needs from this player, in order: the lobby drops whatever is sent
+-- while the connection is down, so they wait here until it is back.
+local RETRY_SECONDS = 2
+local unsent = {}
+local retry_in = 0
+
+local function report(key, params)
+	local l = lobby()
+	if not l then return end
+	if unsent.game ~= PVP.GAME or unsent.lobby ~= l then unsent = { game = PVP.GAME, lobby = l } end
+	if #unsent > 0 or l:action(MPAPI.ActionTypes[key]):send("*", params) == false then
+		unsent[#unsent + 1] = { key = key, params = params }
+	end
+end
+
+function PVP.update_unsent_results(dt)
+	if #unsent == 0 then return end
+	if unsent.game ~= PVP.GAME or unsent.lobby ~= lobby() then
+		unsent = {}
+		return
+	end
+	retry_in = retry_in - dt
+	if retry_in > 0 then return end
+	retry_in = RETRY_SECONDS
+	while unsent[1] do
+		local result = unsent[1]
+		if unsent.lobby:action(MPAPI.ActionTypes[result.key]):send("*", result.params) == false then return end
+		table.remove(unsent, 1)
+	end
+	-- The opponent also missed any restart of the Ante timer running on us. Sent as a rejoin's
+	-- resend: it gives the time and does not say the timer ran out.
+	if PVP.GAME.nemesis_timer_started then PVP.ACTIONS.announce_ante_timer_restart(PVP.GAME.timer, true) end
+end
+
+local update = Game.update
+function Game:update(dt)
+	update(self, dt)
+	PVP.update_unsent_results(dt)
+end
+
 -- Local player's live game state, for the payloads that carry it.
 local function my_score_text()
 	return PVP.Score.or_zero(PVP.GAME.score)
@@ -44,7 +84,7 @@ end
 -- Tell the opponent our hands/skips/lives. Goes through the Nemesis blind's own
 -- sync, not MPAPI.calculate_blind: that only reaches the blind we are on now, which
 -- is not Nemesis at blind start or skip.
-local function relay_enemy_info(payload)
+function PVP.relay_enemy_info(payload)
 	local nemesis = G.P_BLINDS and G.P_BLINDS.bl_mp_nemesis
 	if nemesis then nemesis:sync(payload) end
 end
@@ -89,16 +129,13 @@ local ROUTES = {
 		broadcast("pvp_unready_blind", { entry = PVP.set_blind_readiness(false) })
 	end,
 	failRound = function(_msg)
-		broadcast("pvp_fail_round", {})
+		report("pvp_fail_round", {})
 	end,
 	failTimer = function(_msg)
-		broadcast("pvp_fail_timer", {})
+		report("pvp_fail_timer", {})
 	end,
 	blindResult = function(msg)
-		broadcast("pvp_blind_result", { ante = msg.ante, blind = msg.blind, beaten = msg.beaten })
-	end,
-	failPvPTimer = function(_msg)
-		broadcast("pvp_fail_pvp_timer", {})
+		report("pvp_blind_result", { ante = msg.ante, blind = msg.blind, beaten = msg.beaten })
 	end,
 	setLocation = function(msg)
 		broadcast("pvp_location", { location = msg.location })
@@ -121,26 +158,26 @@ local ROUTES = {
 		if PVP.RLOG then
 			PVP.RLOG.record(MPAPI.OPCODE.HAND_RESULT, { PVP.Score.from_game_value(msg.score), msg.handsLeft })
 		end
-		relay_enemy_info({ score = msg.score, handsLeft = msg.handsLeft, skips = my_skips(), lives = my_lives() })
+		PVP.relay_enemy_info({ score = msg.score, handsLeft = msg.handsLeft, skips = my_skips(), lives = my_lives() })
 	end,
 	setAnte = function(msg)
-		broadcast("pvp_set_ante", { ante = msg.ante })
+		report("pvp_set_ante", { ante = msg.ante })
 	end,
 	newRound = function(_msg)
-		broadcast("pvp_new_round", {})
+		report("pvp_new_round", {})
 	end,
 	setFurthestBlind = function(msg)
-		broadcast("pvp_set_furthest_blind", { furthestBlind = msg.furthestBlind })
+		report("pvp_set_furthest_blind", { furthestBlind = msg.furthestBlind })
 	end,
 	skip = function(msg)
 		broadcast("pvp_skip", { skips = msg.skips, score = my_score_text(), handsLeft = my_hands(), lives = my_lives() }) -- referee (host-authoritative)
 		-- See playHand's hand_result comment above -- same rationale, for discards:
 		-- recorded BEFORE the relay so a match-ending skip still logs.
 		if PVP.RLOG then PVP.RLOG.record(MPAPI.OPCODE.HAND_RESULT, { my_score_text(), my_hands() }) end
-		relay_enemy_info({ score = my_score_text(), handsLeft = my_hands(), skips = msg.skips, lives = my_lives() })
+		PVP.relay_enemy_info({ score = my_score_text(), handsLeft = my_hands(), skips = msg.skips, lives = my_lives() })
 	end,
 	startAnteTimer = function(msg)
-		broadcast("pvp_ante_timer", { time = msg.time, isPvP = msg.isPvP })
+		broadcast("pvp_ante_timer", { time = msg.time, isPvP = msg.isPvP, rejoined = msg.rejoined })
 	end,
 	restartAnteTimer = function(msg)
 		broadcast("pvp_restart_ante_timer", { time = msg.time, rejoined = msg.rejoined })
