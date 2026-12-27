@@ -35,6 +35,14 @@ local function client(id, preference, snapshot)
 		b_mp_almanac = { set = "Back" }, j_test = { set = "Joker" },
 		b_other = { set = "Back", mod = { id = "Other" } },
 	}
+	for i, key in ipairs({
+		"b_zodiac", "b_painted", "b_mp_gradient", "b_yellow", "b_anaglyph", "b_plasma",
+		"b_erratic", "b_checkered", "b_green", "b_mp_violet", "b_magic", "b_mp_orange",
+		"b_mp_indigo", "b_mp_heidelberg",
+	}) do
+		centers[key] = { order = i + 4, set = "Back", config = {}, mod = key:match("^b_mp_") and p or nil }
+	end
+	local dictionary = dofile("localization/en-us.lua").misc.dictionary
 	local env = setmetatable({
 		PVP = p, G = { P_CENTERS = centers, FUNCS = {}, STAGE = 1, STAGES = { RUN = 2 }, E_MANAGER = { add_event = noop } },
 		MPAPI = {
@@ -53,14 +61,45 @@ local function client(id, preference, snapshot)
 			centers.b_mp_cocktail = def
 		end },
 		Card = {}, Back = {}, CardArea = {}, Controller = {},
+		localize = function(key)
+			if type(key) == "table" then return key.key end
+			return assert(dictionary[key], key)
+		end,
+		create_option_cycle = function(args) return { config = args } end,
+		create_UIBox_generic_options = function(args) return { nodes = args.contents } end,
 		Event = noop, pseudoshuffle = noop, pseudoseed = noop, generate_starting_seed = noop,
 	}, { __index = _G })
 	for _, file in ipairs({
 		api .. "api/lobby_flow.lua", "lib/_random.lua", "lib/lobby_settings.lua", "lib/matchmaking_policy.lua",
+		"lib/spotlight_cocktails.lua", "ui/lobby/options/_widgets.lua", "ui/lobby/options/cocktail.lua",
+		"ui/lobby/options/screen.lua",
 		"objects/decks/ZZ_cocktail.lua", "pvp_api/flow.lua", "pvp_api/setup.lua", "pvp_api/lobby_bridge.lua",
 		"pvp_api/actions/run_lifecycle.lua", "ui/lobby/_ready.lua",
 	}) do
 		assert(loadfile(file, "t", env))()
+	end
+	env.G.C = { UI = {} }
+	env.G.UIT = { R = "row", C = "column", T = "text", B = "box" }
+	env.MPAPI.ui_element = function(build)
+		return { as_overlay = function() lobby.render = build end }
+	end
+	p.lobby_mode_parts = function() return {} end
+	p.RulesetKey = { ALMANAC = "ruleset_mp_almanac" }
+	lobby.funcs = env.G.FUNCS
+	function lobby:options()
+		if not self.render then
+			p.lobby_opts.state.cat = "decks"
+			p.lobby_opts.open()
+		end
+		local controls = {}
+		local function walk(node)
+			local cfg = node.config or {}
+			local key = cfg.button or cfg.opt_callback or cfg.text
+			if key then controls[key] = cfg end
+			for _, child in ipairs(node.nodes or {}) do walk(child) end
+		end
+		walk(self.render())
+		return controls
 	end
 	p.SETUP.continue = noop
 	p.dispatch_action = function(action)
@@ -182,3 +221,59 @@ b.p.config.cocktail = "2000H"
 play(b, a, "b_red")
 assert(#patches == 0 and #ready == 0)
 print("Private Cocktail: two clients, readiness, rematch, promotion and clear passed")
+
+-- Exercise the rendered Decks & Seed picker with no guest catalogue. Titles,
+-- credits and dates aren't keys: gameplay always uses the ordered backs.
+local expected_mixes = {
+	["Twelve"] = "b_zodiac,b_painted,b_mp_gradient",
+	["Bacon"] = "b_yellow,b_anaglyph,b_plasma",
+	["Bean"] = "b_abandoned,b_erratic,b_checkered",
+	["foggy"] = "b_green,b_plasma,b_mp_violet",
+	["MasFlowers"] = "b_magic,b_painted,b_mp_orange",
+	["StarToad1"] = "b_anaglyph,b_erratic,b_black",
+	["AthurSamuraiRitterKönig"] = "b_mp_indigo,b_mp_violet,b_erratic",
+	["JBlade"] = "b_red,b_blue,b_mp_orange",
+	["oathkeep"] = "b_yellow,b_zodiac,b_mp_violet",
+	["KozakBoris"] = "b_red,b_black,b_checkered",
+	["BlockAttack"] = "b_painted,b_mp_violet,b_mp_orange",
+	["ian"] = "b_abandoned,b_erratic,b_mp_indigo",
+	["Fantom"] = "b_magic,b_abandoned,b_mp_orange",
+	["Jake Balatro"] = "b_magic,b_mp_violet,b_mp_indigo",
+	["Virtualized"] = "b_magic,b_zodiac,b_mp_heidelberg",
+}
+a.p.spotlight_cocktails = function() error("guest consulted its catalogue") end
+local entries = b.p.spotlight_cocktails()
+assert(#entries == 15 and entries[1].name == "Twelve’s Cocktail" and entries[3].date == nil)
+assert(not a:options().mp_pvp_browse_cocktail)
+for i, entry in ipairs(entries) do
+	local decks = assert(expected_mixes[entry.creator])
+	expected_mixes[entry.creator] = nil
+	local cycle = assert(b:options().mp_pvp_browse_cocktail)
+	b.funcs.mp_pvp_browse_cocktail({ cycle_config = cycle, to_key = i })
+	local view = b:options()
+	assert(view.mp_pvp_browse_cocktail.current_option == i and view[decks:gsub(",", " + ")])
+	assert(#patches == 0 and #ready == 0, "browsing published an edit")
+	local use = { config = assert(view.mp_pvp_use_cocktail) }
+	a.funcs.mp_pvp_use_cocktail(use)
+	assert(#patches == 0, "guest edited the mix")
+	b.funcs.mp_pvp_use_cocktail(use)
+	local published = deliver().cocktail_recipe
+	assert(published.name == (entry.name or entry.creator) and table.concat(published.decks, ",") == decks)
+	assert(not published.creator and not published.date, "catalogue data leaked into the recipe")
+	local guest = a:options()
+	assert(guest[decks:gsub(",", " + ")] and not guest.mp_pvp_clear_cocktail and not guest.mp_pvp_use_cocktail)
+	b.funcs.mp_pvp_use_cocktail(use)
+	assert(#patches == 0, "a stale control published again")
+	broadcast(false)
+	play(b, a, decks)
+	if i == 1 then play(b, a, decks) end
+end
+assert(not next(expected_mixes))
+b.p.LOBBY.config.deck_mode = "draft"
+local view = b:options()
+assert(not view.mp_pvp_browse_cocktail and view.mp_pvp_clear_cocktail)
+b.funcs.mp_pvp_clear_cocktail({ config = view.mp_pvp_clear_cocktail })
+assert(deliver().cocktail_recipe == false)
+broadcast(false)
+assert(#patches == 0 and #ready == 0)
+print("Spotlight: selected and played all 15 mixes without a matching guest catalogue")

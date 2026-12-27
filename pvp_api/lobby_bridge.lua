@@ -747,6 +747,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		-- itself is opened by MPAPI.BanPick).
 		PVP.SETUP.continue(lobby)
 		MPAPI.refresh_current_view()
+		if PVP.lobby_opts then PVP.lobby_opts.refresh() end
 	end)
 
 	lobby:on(MPAPI.LobbyEvent.SETUP_CHANGED, function()

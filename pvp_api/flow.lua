@@ -82,7 +82,7 @@ PVP.DeckMode = { SELECT = "select", DRAFT = "draft" }
 -- every key the lobby settings schema writes (lib/lobby_settings.lua).
 PVP.PRIVATE_OPTION_KEYS = PVP.lobby_settings_config_keys()
 
-local function shared_deck_allowed(meta)
+function PVP.can_select_shared_deck(meta)
 	-- Check local choices too: a newer Lobby Options write can still be in flight.
 	local function allowed(config)
 		return config.deck_mode == PVP.DeckMode.SELECT and not config.different_decks
@@ -112,7 +112,7 @@ local function publish_private_cocktail(mix)
 	local revision = (current and current.revision or 0) + 1
 	local patch = { private_cocktail = { fixed = mix ~= nil, revision = revision }, cocktail_recipe = mix or false }
 	if mix then
-		if not shared_deck_allowed(meta) then
+		if not PVP.can_select_shared_deck(meta) then
 			return false, "Select a shared deck without a ruleset-required back first."
 		end
 		patch.deck = G.P_CENTERS.b_mp_cocktail.name
@@ -283,7 +283,7 @@ function PVP.pvp_start_match()
 			PVP.UI.UTILS.overlay_message(err)
 			return
 		end
-		if not shared_deck_allowed(meta)
+		if not PVP.can_select_shared_deck(meta)
 			or meta.deck ~= G.P_CENTERS.b_mp_cocktail.name or PVP.LOBBY.config.back ~= meta.deck then
 			PVP.UI.UTILS.overlay_message("Select the shared Cocktail deck or clear the fixed Cocktail first.")
 			return

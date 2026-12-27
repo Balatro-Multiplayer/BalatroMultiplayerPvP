@@ -1,39 +1,53 @@
 # Fixed Cocktails in private lobbies
 
-Use the **same development build on both clients**. This changes one lobby's
-deck, not anyone's saved Cocktail settings, the seed, stake or ruleset.
+This changes one lobby's deck, not anyone's saved Cocktail settings, the
+seed, stake or ruleset. Both clients need the private Cocktail feature and
+the constituent decks, but their lists of Spotlight recipes can differ.
 
-1. Create a private Head-to-Head lobby. Leave Deck Mode on **Select** and use
-   Expanded. Wait for the lobby to connect. The guest can join before or after
-   the edit.
-2. In the **host game's Lua environment** (a developer console or a scenario's
-   `run` callback, not a standalone Lua shell), run:
+## Pick a Spotlight
 
-   ```lua
-   assert(PVP.set_private_cocktail({
-       name = "Black Velvet",
-       decks = { "b_abandoned", "b_blue", "b_black" },
-   }))
-   ```
+1. Create a private Nemesis lobby. In **Lobby Options → Decks & Seed**, leave
+   Deck Mode on **Select**. A guest can join before or after the pick.
+2. Browse **Spotlight Cocktails**. Check the three decks in order and press
+   **Use Cocktail**. Browsing alone doesn't publish anything.
+3. Check the name on both deck buttons and the ingredients in the guest's
+   Lobby Options. The guest must ready again. Start and rematch in the same
+   lobby; both runs should apply the same three decks on both clients.
+4. **Clear mix** returns to the current host's ordinary rolls. It keeps the
+   selected back. Clear before switching to a different deck, Draft, Different
+   Decks or a ruleset with a required back. If those conflict with the fixed
+   choice, Start refuses rather than quietly rolling something else.
 
-   This selects the Cocktail back too. The call returns `true` when submitted,
-   or `false, reason` without publishing on invalid input. Use one to three
-   distinct keys from `PVP.get_cocktail_decks()`, **in application order**.
-   The name is optional. Every client must have the backs installed; the
-   existing receiver rejects the entire mix and leaves on incompatibility.
-3. Wait for **Black Velvet** on both deck buttons. An edit resets Ready; the
-   guest must ready again. Start, then rematch in the same lobby. On each
-   client at blind selection, verify:
+`PVP.spotlight_cocktails()` supplies the historical picks. Entries preserve
+the announced order of the three backs. Where a separate title isn't known,
+the creator's credit is the label. The original format and date are historical
+data, not settings to apply. An edit publishes the name and keys, never a
+position in the list.
 
-   ```lua
-   assert(table.concat(G.GAME.modifiers.mp_cocktail, ",") == "b_abandoned,b_blue,b_black")
-   ```
+## Developer check with a custom mix
 
-4. Between games the current host can replace the mix with another call, or run
-   `assert(PVP.clear_private_cocktail())`. Clearing keeps the selected back but
-   returns to rolling the current host's preferences at each start. Clear before
-   switching to another deck, Draft, Different Decks or a ruleset that requires
-   its own back; a conflicting fixed start is refused, not silently rerolled.
+In the **host game's Lua environment** (a developer console or a scenario's
+`run` callback, not a standalone Lua shell), run:
+
+```lua
+assert(PVP.set_private_cocktail({
+    name = "Black Velvet",
+    decks = { "b_abandoned", "b_blue", "b_black" },
+}))
+```
+
+This selects the Cocktail back too. The call returns `true` when submitted,
+or `false, reason` without publishing on invalid input. Use one to three
+distinct keys from `PVP.get_cocktail_decks()`, **in application order**.
+The name is optional. The existing receiver rejects the entire mix and leaves
+on incompatibility. At blind selection, verify on each client:
+
+```lua
+assert(table.concat(G.GAME.modifiers.mp_cocktail, ",") == "b_abandoned,b_blue,b_black")
+```
+
+Between games the host can replace the mix with another call or run
+`assert(PVP.clear_private_cocktail())`.
 
 ## What survives
 
