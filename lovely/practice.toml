@@ -85,3 +85,23 @@ payload = '''
 '''
 match_indent = true
 times = 1
+
+# The Practice run setup takes a multiplayer seed, which is 16 characters (vanilla's are 8).
+[[patches]]
+[patches.pattern]
+target = "functions/button_callbacks.lua"
+pattern = '''create_text_input({max_length = 8, all_caps = true, ref_table = G, ref_value = 'setup_seed', prompt_text = localize('k_enter_seed')}),'''
+position = 'at'
+payload = '''create_text_input({max_length = PVP.practice_setup_ruleset() and 16 or 8, all_caps = true, ref_table = G, ref_value = 'setup_seed', prompt_text = localize('k_enter_seed')}),'''
+match_indent = true
+times = 1
+
+# Paste Seed clears the old seed one character at a time.
+[[patches]]
+[patches.pattern]
+target = "functions/button_callbacks.lua"
+pattern = '''for i = 1, 8 do'''
+position = 'at'
+payload = '''for i = 1, 16 do'''
+match_indent = true
+times = 2
