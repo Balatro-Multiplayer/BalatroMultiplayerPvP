@@ -308,6 +308,7 @@ local host_lobby = {
 MPAPI.get_current_lobby = function() return host_lobby end
 MPAPI.has_server_referee = function() return true end
 MPAPI.GameModes = {}
+PVP.can_start_private_game = function() return true end
 PVP.UTILS = { version_mismatches = function() return {} end }
 PVP.GamemodeKey = { PVP_NEMESIS = "pvp_nemesis" }
 local function start(kind, host_cfg)

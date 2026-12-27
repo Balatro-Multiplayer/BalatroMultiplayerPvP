@@ -100,7 +100,13 @@ G.FUNCS.mp_pvp_opt_ruleset = function(e)
 			current = i
 		end
 	end
-	local next_index = (current - 1 + e.config.ref_table.dir) % #keys + 1
+	local dir = e.config.ref_table.dir
+	local next_index = (current - 1 + dir) % #keys + 1
+	-- Skip Almanac when the current format or player count cannot play it.
+	local lobby = MPAPI.get_current_lobby()
+	if not PVP.private_format_compatible(lobby, PVP._pvp_gamemode, keys[next_index]) then
+		next_index = (next_index - 1 + (dir < 0 and -1 or 1)) % #keys + 1
+	end
 	PVP.LOBBY.config.ruleset = keys[next_index]
 	O.state.focus_id = nil
 	changed()

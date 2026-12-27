@@ -21,7 +21,7 @@ function PVP.default_ruleset(gamemode_key, kind)
 	return def.ruleset
 end
 
--- Call when adopting a new gamemode key, before the first pvp_lobby_metadata().
+-- Call when creating a lobby, before the first pvp_lobby_metadata().
 -- That function keeps whatever's already in config (so a Lobby Options pick
 -- survives re-broadcasts), which means a stale ruleset from the last lobby
 -- sticks unless it's reset here.
@@ -29,6 +29,54 @@ function PVP.reset_ruleset_to_gamemode_default(gamemode_key, kind)
 	local def = PVP.PVP_GAMEMODES[gamemode_key] or PVP.PVP_GAMEMODES.pvp_nemesis
 	PVP.LOBBY.config.ruleset = PVP.default_ruleset(gamemode_key, kind)
 	PVP.LOBBY.config.gamemode = def.gamemode
+end
+
+-- A Party is also private on the transport, but has no game of its own.
+function PVP.can_edit_private_lobby()
+	local lobby = MPAPI.get_current_lobby()
+	return lobby ~= nil
+		and lobby.is_host
+		and PVP._pvp_kind == PVP.LobbyAccess.PRIVATE
+		and lobby.type == MPAPI.LobbyType.PRIVATE
+		and not MPAPI.Party.is_party_lobby(lobby)
+		and not lobby:is_game_started()
+end
+
+-- These are formats, not the content gamemode (Attrition for all four).
+-- Small World is available as a ruleset, not as a fifth private format.
+PVP.PRIVATE_LOBBY_MODES = { "pvp_nemesis", "pvp_royale", "pvp_manhunt", "pvp_teams" }
+
+-- A lone host can configure Almanac before the opponent arrives. Start
+-- still checks for exactly two players and a compatible server.
+function PVP.private_format_compatible(lobby, mode, ruleset)
+	return ruleset ~= PVP.RulesetKey.ALMANAC
+		or (mode == PVP.GamemodeKey.PVP_NEMESIS and #lobby:get_players() <= 2)
+end
+
+-- Change the existing game in place, keeping the ruleset, deck and host's
+-- pinned settings. The metadata echo follows the same path on every client.
+function PVP.set_private_lobby_mode(mode)
+	if not PVP.can_edit_private_lobby() then return false end
+	local lobby = MPAPI.get_current_lobby()
+	local config = PVP.LOBBY.config
+	-- Wait for the first snapshot; never edit a lobby being replaced.
+	if lobby ~= PVP.CURRENT_LOBBY or not config.queue_mode or mode == config.queue_mode then return false end
+	if not lobby.can_reset_ready or not lobby:can_reset_ready() then return false end
+	if not PVP.private_format_compatible(lobby, mode, config.ruleset) then return false end
+	for _, key in ipairs(PVP.PRIVATE_LOBBY_MODES) do
+		if mode == key then
+			local meta = PVP.pvp_lobby_metadata(mode, PVP.LobbyAccess.PRIVATE)
+			-- This pin belongs to the old format, not a future Manhunt.
+			if config.manhunt then
+				meta.setting_choices.manhunt_hunter_lives = nil
+				PVP.resolve_lobby_settings(meta, meta.setting_choices, PVP.lobby_settings_policy(meta.ruleset))
+			end
+			if not lobby:set_metadata(meta, { reset_ready = true }) then return false end
+			PVP.mirror_lobby_metadata(lobby)
+			return true
+		end
+	end
+	return false
 end
 
 -- Host-authored shared lobby metadata. `gamemode`/`ruleset` are MPAPI's own content
@@ -176,6 +224,7 @@ function PVP.pvp_start_match()
 		PVP.UI.UTILS.overlay_message("Waiting for an opponent...")
 		return
 	end
+	if PVP._pvp_kind == PVP.LobbyAccess.PRIVATE and not PVP.can_start_private_game(lobby) then return end
 	if PVP.LOBBY.config.ruleset == "ruleset_mp_almanac" then
 		if #lobby:get_players() ~= 2 then
 			PVP.UI.UTILS.overlay_message(localize("k_almanac_two_players"))

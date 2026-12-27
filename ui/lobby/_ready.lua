@@ -57,25 +57,48 @@ function PVP.stop_ready_resync()
 	end
 end
 
-function PVP.reset_ready_state()
+function PVP.show_local_ready(ready)
 	local b = PVP.lobby.buttons
-	PVP.lobby.ready:reset()
-	PVP.lobby.local_ready = false
-	PVP.lobby.start_broadcasted = false
-	PVP.lobby.start_hold = nil
+	PVP.lobby.local_ready = ready
 	if b.ready_args then
-		b.ready_args.label = { localize("b_ready_cap") }
-		b.ready_args.colour = G.C.GREEN
+		b.ready_args.label = { localize(ready and "b_unready_cap" or "b_ready_cap") }
+		b.ready_args.colour = ready and G.C.ORANGE or G.C.GREEN
 	end
 	if b.ready then
 		b.ready:update()
 	end
+end
+
+function PVP.reset_ready_state()
+	local b = PVP.lobby.buttons
+	PVP.lobby.ready:reset()
+	PVP.lobby.start_broadcasted = false
+	PVP.lobby.start_hold = nil
+	PVP.show_local_ready(false)
 	if b.start_game then
 		b.start_game:update()
 	end
 	if b.party_find_game then
 		b.party_find_game:update()
 	end
+end
+
+-- Read the server's tally, including after a reconnect or host migration.
+-- Older APIs have only the local tally and cannot switch modes.
+function PVP.can_start_private_game(lobby)
+	if not lobby or not lobby.is_host or lobby:is_game_started() then return false end
+	local players = lobby:get_players()
+	if #players < 2 then return false end
+	for _, player in ipairs(players) do
+		if player.id ~= lobby.player_id then
+			if lobby.is_player_ready then
+				if not lobby:is_player_ready(player.id) then return false end
+			elseif not PVP.lobby.ready:is_ready(player.id) then
+				return false
+			end
+		end
+	end
+	return true
 end
 
 -- Host-only: record a player's ready state and react.
@@ -139,11 +162,6 @@ end
 
 G.FUNCS.mp_pvp_toggle_ready = function()
 	local L = PVP.lobby
-	L.local_ready = not L.local_ready
-	if L.buttons.ready_args and L.buttons.ready then
-		L.buttons.ready_args.label = { L.local_ready and localize("b_unready_cap") or localize("b_ready_cap") }
-		L.buttons.ready_args.colour = L.local_ready and G.C.ORANGE or G.C.GREEN
-		L.buttons.ready:update()
-	end
+	PVP.show_local_ready(not L.local_ready)
 	PVP.signal_ready(L.local_ready)
 end

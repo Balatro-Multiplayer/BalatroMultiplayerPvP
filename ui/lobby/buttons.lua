@@ -14,20 +14,7 @@ function PVP.lobby.create_buttons()
 		label = localize("b_start_game_cap"),
 		scale = 0.7,
 		enabled = function()
-			local lobby = L.ref
-			if not lobby or not lobby.is_host then
-				return false
-			end
-			local players = lobby:get_players()
-			if #players < 2 then
-				return false
-			end
-			for _, p in ipairs(players) do
-				if p.id ~= lobby.player_id and not L.ready:is_ready(p.id) then
-					return false
-				end
-			end
-			return true
+			return PVP.can_start_private_game(L.ref)
 		end,
 	})
 	b.party_find_game = MPAPI.disableable_button({
@@ -45,10 +32,10 @@ function PVP.lobby.create_buttons()
 	b.ready_args = {
 		id = "mp_pvp_ready",
 		button = "mp_pvp_toggle_ready",
-		colour = G.C.GREEN,
+		colour = L.local_ready and G.C.ORANGE or G.C.GREEN,
 		minw = 3.65,
 		minh = 1.55,
-		label = { localize("b_ready_cap") },
+		label = { localize(L.local_ready and "b_unready_cap" or "b_ready_cap") },
 		scale = 0.7,
 		col = true,
 		enabled = true,

@@ -3,17 +3,20 @@
 -- Stub the UI refresh and transport; deliver snapshots explicitly to model host migration.
 local api = (os.getenv("MPAPI_DIR") or "../BalatroMultiplayerAPI") .. "/"
 local noop = function() end
-local lobby = { is_host = true, is_game_started = function() return false end }
+local lobby = { type = "private", is_host = true, is_game_started = function() return false end }
+function lobby:get_players() return { { id = "host" } } end
 local metadata, sends = {}, 0
 function lobby:set_metadata(patch) metadata, sends = patch, sends + 1 end
 function lobby:get_metadata() return metadata end
 MPAPI = {
-	Rulesets = {}, Party = { KIND = "party" }, get_current_lobby = function() return lobby end,
+	Rulesets = {}, LobbyType = { PRIVATE = "private" }, get_current_lobby = function() return lobby end,
+	Party = { KIND = "party", is_party_lobby = function() return false end },
 	has_server_referee = function() return false end,
 }
 G = { FUNCS = {} }
 PVP = {
 	LayerKey = { SANDBOX = "sandbox", MULTIPLAYER_CONTENT = "multiplayer_content" },
+	GamemodeKey = { PVP_NEMESIS = "pvp_nemesis" },
 	PVP_GAMEMODES = { pvp_nemesis = { ruleset = "ruleset_mp_expanded", gamemode = "gamemode_mp_attrition" } },
 	MatchmakingPolicy = { cocktail_recipe = noop }, compute_verified_lobby = function() return false end,
 }

@@ -12,15 +12,25 @@ local host_only = PVP._pvp_action_helpers.host_only
 function PVP.pvp_set_team(team_id)
 	local lobby = MPAPI.get_current_lobby()
 	if lobby then
-		lobby:action(MPAPI.ActionTypes["pvp_set_team"]):broadcast({ team_id = team_id })
+		lobby:action(MPAPI.ActionTypes["pvp_set_team"]):broadcast({
+			team_id = team_id,
+			mode_revision = lobby.ready_revision,
+		})
 	end
 end
 
 A("pvp_set_team", function(_at, from, params)
+	-- A pick sent before a format switch can reach the host after it.
+	local config = PVP.LOBBY.config
+	if (params.mode_revision or 0) ~= (MPAPI.get_current_lobby().ready_revision or 0) then return end
+	local role = params.team_id
+	local valid_role = config.manhunt and (role == "RUNNER" or role == "HUNTER")
+	local valid_team = config.team_based and (role == "A" or role == "B")
+	if not (valid_role or valid_team) then return end
 	PVP.LOBBY.roster = PVP.LOBBY.roster or {}
-	PVP.LOBBY.roster[from] = params.team_id
+	PVP.LOBBY.roster[from] = role
 	if from == self_id() then
-		PVP.LOBBY.team_id = params.team_id
+		PVP.LOBBY.team_id = role
 	end
 end)
 

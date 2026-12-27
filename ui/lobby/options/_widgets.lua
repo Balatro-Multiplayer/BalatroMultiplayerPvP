@@ -36,8 +36,7 @@ function O.context()
 end
 
 function O.can_edit()
-	local lobby = MPAPI.get_current_lobby()
-	return (lobby and lobby.is_host and PVP._pvp_kind == PVP.LobbyAccess.PRIVATE and not lobby:is_game_started()) and true or false
+	return PVP.can_edit_private_lobby()
 end
 
 function O.label(setting)
