@@ -60,11 +60,13 @@ end
 -- Small World is available as a ruleset, not as a fifth private format.
 PVP.PRIVATE_LOBBY_MODES = { "pvp_nemesis", "pvp_royale", "pvp_manhunt", "pvp_teams" }
 
--- A lone host can configure Almanac before the opponent arrives. Start
--- still checks for exactly two players and a compatible server.
+-- Shared by the pickers, metadata writes and match start. A lone host can
+-- configure Almanac; the general start gate already requires an opponent.
 function PVP.private_format_compatible(lobby, mode, ruleset)
-	return ruleset ~= PVP.RulesetKey.ALMANAC
-		or (mode == PVP.GamemodeKey.PVP_NEMESIS and #lobby:get_players() <= 2)
+	if ruleset ~= PVP.RulesetKey.ALMANAC then return true end
+	if #lobby:get_players() > 2 then return false, "k_almanac_two_players" end
+	if mode ~= PVP.GamemodeKey.PVP_NEMESIS then return false, "k_almanac_nemesis_required" end
+	return true
 end
 
 -- Change the existing game in place, keeping the ruleset, deck and host's
@@ -236,16 +238,14 @@ function PVP.pvp_start_match()
 		return
 	end
 	if PVP._pvp_kind == PVP.LobbyAccess.PRIVATE and not PVP.can_start_private_game(lobby) then return end
-	if PVP.LOBBY.config.ruleset == "ruleset_mp_almanac" then
-		if #lobby:get_players() ~= 2 then
-			PVP.UI.UTILS.overlay_message(localize("k_almanac_two_players"))
-			return
-		end
-		local format = (lobby:get_metadata() or {}).queue_mode or PVP._pvp_gamemode or PVP.GamemodeKey.PVP_NEMESIS
-		if format ~= PVP.GamemodeKey.PVP_NEMESIS then
-			PVP.UI.UTILS.overlay_message(localize("k_almanac_nemesis_required"))
-			return
-		end
+	local queue_mode = (lobby:get_metadata() or {}).queue_mode or PVP._pvp_gamemode or PVP.GamemodeKey.PVP_NEMESIS
+	local ruleset = PVP.LOBBY.config.ruleset
+	local compatible, reason = PVP.private_format_compatible(lobby, queue_mode, ruleset)
+	if not compatible then
+		PVP.UI.UTILS.overlay_message(localize(reason))
+		return
+	end
+	if ruleset == PVP.RulesetKey.ALMANAC then
 		if
 			not PVP.SHARED_RULES.supported(lobby)
 			or not (lobby.server_features and lobby.server_features.almanac_draft == 1)
@@ -273,7 +273,6 @@ function PVP.pvp_start_match()
 		PVP.UI.UTILS.overlay_message(PVP.VersionGate.message(mismatches[1]))
 		return
 	end
-	local queue_mode = (lobby:get_metadata() or {}).queue_mode or PVP._pvp_gamemode or PVP.GamemodeKey.PVP_NEMESIS
 	local gm_def = MPAPI.GameModes[queue_mode]
 	if gm_def and gm_def.new_instance then
 		lobby:set_gamemode_instance(gm_def:new_instance())

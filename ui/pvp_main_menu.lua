@@ -88,6 +88,15 @@ function PVP.main_menu.create_buttons()
 		minh = 0.65,
 		scale = 0.4,
 	})
+	b.party = connected_button({
+		id = "mp_pvp_create_lobby_party",
+		label = { localize("b_pvp_matchmaking_party_cap") },
+		func = "mp_pvp_party_tooltip",
+		colour = HEX(PVP.MODE_COLOUR.party),
+		minw = 4.5,
+		minh = 0.65,
+		scale = 0.4,
+	})
 	b.paste = connected_button({
 		id = "mp_pvp_paste_lobby_code",
 		button = "mp_pvp_join_lobby_from_clipboard",
@@ -179,7 +188,7 @@ PVP.build_pre_lobby_ui = function()
 	}
 end
 
--- The full picker remains available from Friends and the create shortcut.
+-- Servers without metadata_ready can only set the mode at creation.
 G.FUNCS.mp_pvp_create_lobby = function()
 	G.FUNCS.exit_overlay_menu()
 	MPAPI.pages.show("pvp_game_select", { intent = "create_lobby" })
@@ -210,6 +219,17 @@ G.FUNCS.mp_pvp_create_lobby_party = function()
 	PVP.pvp_create_party_lobby()
 end
 
+-- UIBox_button forwards func but not tooltip fields. Attach once per build,
+-- including when the connection changes while Friends is open.
+G.FUNCS.mp_pvp_party_tooltip = function(e)
+	local group = MPAPI.matchmaking.group
+	e.config.on_demand_tooltip = { text = {
+		localize("k_pvp_matchmaking_party_hint"),
+		localize("b_players") .. ": " .. group.MIN_SIZE .. "-" .. group.MAX_SIZE,
+	} }
+	e.config.func = nil
+end
+
 -- ── Play with Friends ──────────────────────────────────────────────────────
 -- Keep the input's actual ref_table: the node returned by get_UIE_by_ID is a
 -- wrapper, not the node create_text_input writes to.
@@ -238,18 +258,10 @@ G.FUNCS.mp_pvp_play_with_friends = function()
 		h = 0.6,
 	})
 
-	-- Nemesis with two players is a normal 1v1. Don't make the host pick
-	-- a format or duplicate the private ruleset default from pvp_api/flow.lua.
-	local ruleset = PVP.default_ruleset(PVP.GamemodeKey.PVP_NEMESIS, PVP.LobbyAccess.PRIVATE)
-	local summary = localize({
-		type = "variable",
-		key = "k_pvp_private_1v1",
-		vars = { PVP.ruleset_display_name(ruleset) },
-	})
 	local host = ui.create_column({ align = "cm", padding = 0.1 }, {
 		ui.create_row({ align = "cm" }, { b.create_lobby.node }),
-		caption(summary, 0.42),
 		ui.create_row({ align = "cm" }, { b.more_modes.node }),
+		ui.create_row({ align = "cm" }, { b.party.node }),
 	})
 	local join = ui.create_column({ align = "cm", padding = 0.15, r = 0.2, colour = G.C.BLACK }, {
 		caption(localize("k_join_lobby_cap"), 0.5),

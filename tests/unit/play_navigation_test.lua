@@ -5,6 +5,9 @@ local connected, clipboard, overlay, page, intent, joined, created
 local reads, joins, notice = 0, 0
 local function noop() end
 Game = {}
+SMODS = { Atlas = noop }
+HEX = tostring
+mix_colours = noop
 G = {
 	FUNCS = {},
 	C = { UI = {} },
@@ -14,7 +17,6 @@ PVP = { UI = {}, LOBBY = { config = {} }, setup_lobby_mirror = noop }
 MPAPI = {
 	is_connected = function() return connected end,
 	set_logo_offset = noop,
-	Party = { KIND = "party" },
 	GameModes = {},
 	GameMode = noop,
 	on_winner_declared = noop,
@@ -24,8 +26,8 @@ MPAPI = {
 		page, intent = key, params and params.intent
 	end },
 	create_lobby = function()
-		created = true
-		return { on = noop }
+		created = { on = noop }
+		return created
 	end,
 	join_lobby = function(_, code)
 		joins = joins + 1
@@ -62,12 +64,19 @@ G.FUNCS.exit_overlay_menu = function() overlay = nil end
 dofile(api .. "lib/util.lua")
 dofile(api .. "lib/ui.lua")
 dofile(api .. "api/ui_element.lua")
+dofile(api .. "api/ui_pillar_row.lua")
+dofile(api .. "api/matchmaking/group/eligibility.lua")
+dofile(api .. "api/matchmaking/group/party.lua")
 dofile("lib/lobby_settings.lua")
 dofile("rulesets/_rulesets.lua")
 dofile("pvp_api/gamemodes.lua")
 dofile("pvp_api/flow.lua")
+dofile("pvp_api/party_lobby.lua")
 dofile("pvp_api/queue.lua")
 dofile("ui/node_builders.lua")
+dofile("ui/main_menu/_mode_chips.lua")
+PVP.mode_chip_sprite = noop
+dofile("ui/main_menu/game_select.lua")
 dofile("ui/pvp_main_menu.lua")
 
 local function control(id)
@@ -82,19 +91,31 @@ local function press(id)
 	G.FUNCS[config.button]({ config = config })
 end
 
+local function picker_buttons()
+	local picker = PVP.build_game_select_ui(intent)
+	local buttons = {}
+	MPAPI.walk_nodes(picker.definition, function(_, config)
+		if config.button then buttons[#buttons + 1] = config.button end
+	end)
+	picker:dispose()
+	return buttons
+end
+
 assert(not control("mp_pvp_play_with_friends").button)
 assert(not control("mp_pvp_join_lobby_from_clipboard").button)
 assert(not control("mp_pvp_find_game").button)
 assert(not control("mp_pvp_leaderboard").button)
 press("mp_pvp_practice")
 assert(page == "pvp_game_select" and intent == "practice")
+local practice = picker_buttons()
+assert(#practice == 4 and practice[1] == "mp_pvp_practice_balanced" and practice[4] == "mp_pvp_practice_smallworld")
 
 connected = true
 PVP.update_main_menu_buttons()
 assert(control("mp_pvp_leaderboard").button == "mp_pvp_open_leaderboard")
-MPAPI.matchmaking.group = { pending_return = function() return { home_code = "ABCDEF" } end }
+MPAPI.matchmaking.group.pending_return = function() return { home_code = "ABCDEF" } end
 assert(control("mp_pvp_group_return").label[1]:find("ABCDEF"))
-MPAPI.matchmaking.group = nil
+MPAPI.matchmaking.group.pending_return = nil
 press("mp_pvp_find_game")
 assert(page == "pvp_find_game")
 PVP._show_searching(true)
@@ -120,8 +141,26 @@ assert(created and PVP._pvp_kind == PVP.LobbyAccess.PRIVATE)
 assert(PVP._pvp_gamemode == "pvp_nemesis" and PVP.LOBBY.config.ruleset == PVP.RulesetKey.EXPANDED)
 
 press("mp_pvp_play_with_friends")
+assert(control("mp_pvp_create_lobby").label[1] == "MORE MODES")
 press("mp_pvp_create_lobby")
 assert(not overlay and page == "pvp_game_select" and intent == "create_lobby")
+local modes = picker_buttons()
+assert(#modes == 4)
+for i, mode in ipairs(PVP.PRIVATE_LOBBY_MODES) do
+	G.FUNCS[modes[i]]()
+	assert(PVP._pvp_gamemode == mode)
+end
+
+press("mp_pvp_play_with_friends")
+local party = control("mp_pvp_create_lobby_party")
+assert(party.label[1] == "MATCHMAKING PARTY")
+G.FUNCS[party.func]({ config = party })
+assert(party.on_demand_tooltip.text[1]:find("Queue together") and not party.func)
+local group = MPAPI.matchmaking.group
+assert(party.on_demand_tooltip.text[2]:find(group.MIN_SIZE .. "-" .. group.MAX_SIZE, 1, true))
+created = nil
+press("mp_pvp_create_lobby_party")
+assert(not overlay and created and MPAPI.Party.created == created and not PVP._pvp_gamemode)
 
 press("mp_pvp_play_with_friends")
 local input = control("mp_pvp_lobby_code_input")

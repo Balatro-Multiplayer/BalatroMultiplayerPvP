@@ -1395,7 +1395,9 @@ return {
 		dictionary = {
 			-- Play with Friends (ui/pvp_main_menu.lua)
 			b_pvp_play_with_friends_cap = "PLAY WITH FRIENDS",
-			b_pvp_more_modes_cap = "MORE MODES & PARTY",
+			b_pvp_more_modes_cap = "MORE MODES",
+			b_pvp_matchmaking_party_cap = "MATCHMAKING PARTY",
+			k_pvp_matchmaking_party_hint = "Queue together for Casual matches.",
 			b_pvp_paste_join_cap = "PASTE & JOIN",
 			k_pvp_no_clipboard_code = "No lobby code on the clipboard.",
 			b_pvp_join_cap = "JOIN",
@@ -1875,7 +1877,6 @@ return {
 			loc_playing = "Playing",
 		},
 		v_dictionary = {
-			k_pvp_private_1v1 = "Private 1v1 · #1#",
 			k_almanac_added = "YOUR ALMANAC DECK - #1# added",
 			k_almanac_add = "ADD A DECK - ANTE #1#",
 			k_almanac_confirm = "Select again to add #1#.",
