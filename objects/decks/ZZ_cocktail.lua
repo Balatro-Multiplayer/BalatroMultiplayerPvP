@@ -143,42 +143,62 @@ local sticker_x_pos = {
 	b_mp_echodeck = 22,
 }
 
+local function mixable_back(key, center, from_picker)
+	local cocktail = G.P_CENTERS.b_mp_cocktail
+	return center and center.set == "Back" and not cocktail.deck_blacklist[key]
+		and (not from_picker or not center.mod or cocktail.mod_whitelist[center.mod.id])
+end
+
+-- Validate before publishing as well as on receipt. Bad local input shouldn't
+-- eject the host, and the caller mustn't be able to edit a published mix.
+-- Private authoring uses the picker's mod whitelist; existing wire recipes
+-- only require installed, non-blacklisted backs.
+function PVP.validate_cocktail_recipe(recipe, from_picker)
+	if
+		not G.P_CENTERS.b_mp_cocktail
+		or type(recipe) ~= "table"
+		or type(recipe.decks) ~= "table"
+		or #recipe.decks < 1
+		or #recipe.decks > 3
+		or (recipe.name ~= nil and type(recipe.name) ~= "string")
+		or recipe.random
+		or recipe.sameEveryTile
+	then
+		return nil, "Invalid Cocktail recipe."
+	end
+	if from_picker and recipe.name and (#recipe.name > 64 or not recipe.name:find("%S") or recipe.name:find("%c")) then
+		return nil, "Use a nonblank Cocktail name of at most 64 bytes."
+	end
+	local decks, seen = {}, {}
+	for index in pairs(recipe.decks) do
+		if type(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > #recipe.decks then
+			return nil, "Expected an ordered list of Cocktail decks."
+		end
+	end
+	for i = 1, #recipe.decks do
+		local key = recipe.decks[i]
+		if type(key) ~= "string" or not mixable_back(key, G.P_CENTERS[key], from_picker) or seen[key] then
+			return nil, "Unsupported Cocktail deck: " .. tostring(key)
+		end
+		seen[key] = true
+		decks[i] = key
+	end
+	return { name = recipe.name, decks = decks }
+end
+
 -- Reject unsupported recipes as a whole: every player must apply the same decks.
 function PVP.receive_cocktail_recipe(recipe)
 	if recipe == nil or recipe == false then
 		PVP.LOBBY.deck.cocktail_recipe = nil
 		return true
 	end
-	local err
-	if
-		type(recipe) ~= "table"
-		or type(recipe.decks) ~= "table"
-		or #recipe.decks < 1
-		or #recipe.decks > 3
-		or (recipe.name ~= nil and type(recipe.name) ~= "string")
-	then
-		err = "Invalid Cocktail recipe."
-	else
-		local seen = {}
-		for _, key in ipairs(recipe.decks) do
-			local center = G.P_CENTERS[key]
-			if not center or center.set ~= "Back" or G.P_CENTERS.b_mp_cocktail.deck_blacklist[key] or seen[key] then
-				err = "Unsupported Cocktail deck: " .. tostring(key)
-				break
-			end
-			seen[key] = true
-		end
-	end
+	local validated, err = PVP.validate_cocktail_recipe(recipe)
 	if err then
 		PVP.pvp_leave_lobby()
 		PVP.UI.UTILS.overlay_message(err .. " Please check that all players have the same mods.")
 		return false
 	end
-	local decks = {}
-	for i, key in ipairs(recipe.decks) do
-		decks[i] = key
-	end
-	PVP.LOBBY.deck.cocktail_recipe = { name = recipe.name, decks = decks }
+	PVP.LOBBY.deck.cocktail_recipe = validated
 	return true
 end
 
@@ -218,9 +238,7 @@ function PVP.get_cocktail_decks(cull)
 	local ret = {}
 	local forced = {}
 	for k, v in pairs(G.P_CENTERS) do
-		if v.set == "Back" and not G.P_CENTERS["b_mp_cocktail"].deck_blacklist[k] then
-			if not (v.mod and not G.P_CENTERS["b_mp_cocktail"].mod_whitelist[v.mod.id]) then ret[#ret + 1] = k end
-		end
+		if mixable_back(k, v, true) then ret[#ret + 1] = k end
 	end
 	table.sort(ret, function(a, b)
 		return G.P_CENTERS[a].order < G.P_CENTERS[b].order

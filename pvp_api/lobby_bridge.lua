@@ -236,7 +236,7 @@ local function mirror_metadata(lobby, pending_writes)
 	local def = meta.queue_mode and PVP.PVP_GAMEMODES and PVP.PVP_GAMEMODES[meta.queue_mode]
 	for k, v in pairs(meta) do
 		-- The referee's own checkpoint (referee.lua) isn't lobby config.
-		if k ~= "deck" and k ~= "kind" and k ~= "setting_choices" and k ~= PVP.REF_CHECKPOINT_KEY then
+		if k ~= "deck" and k ~= "kind" and k ~= "setting_choices" and k ~= "private_cocktail" and k ~= PVP.REF_CHECKPOINT_KEY then
 			PVP.LOBBY.config[k] = v
 		end
 	end
@@ -279,6 +279,8 @@ local function mirror_metadata(lobby, pending_writes)
 	local own_deck = PVP.LOBBY.config.different_decks == true and not lobby.is_host
 	if meta.deck and not own_deck then
 		PVP.LOBBY.deck.back = meta.deck
+		-- A promoted guest republishes config.back, not the deck button's back.
+		if not lobby.is_host and kind == PVP.LobbyAccess.PRIVATE then PVP.LOBBY.config.back = meta.deck end
 	end
 	if meta.stake and not own_deck then
 		PVP.LOBBY.deck.stake = tonumber(meta.stake) or PVP.LOBBY.deck.stake
@@ -337,6 +339,16 @@ local function mirror_players(lobby)
 	end
 end
 PVP.mirror_players = mirror_players
+
+-- Each guest answers an edit with the existing server-owned Unready, even
+-- when their Ready was still in flight. A departing seat no longer counts.
+local function cocktail_unready(lobby, player_id)
+	local change = lobby._pvp_cocktail_change
+	if change and change.waiting then
+		change.waiting[player_id] = nil
+		if not next(change.waiting) then lobby._pvp_cocktail_change = nil end
+	end
+end
 
 PVP.setup_lobby_mirror = function(lobby)
 	-- Kept per lobby: a later PLAYER_LEFT after a socket drop means the
@@ -419,9 +431,15 @@ PVP.setup_lobby_mirror = function(lobby)
 		pcall(MPAPI.refresh_current_view)
 	end
 
+	local function cocktail_revision()
+		local policy = (lobby:get_metadata() or {}).private_cocktail
+		return policy and policy.revision
+	end
+	local last_cocktail_revision = cocktail_revision()
 	lobby:on(MPAPI.LobbyEvent.CONNECTED, function()
 		PVP.LOBBY.connected = true
 		PVP.LOBBY.code = lobby.code
+		last_cocktail_revision = cocktail_revision()
 		-- A joiner's first Nakama snapshot fires only CONNECTED, not
 		-- METADATA_CHANGED (api/lobby/nakama.lua apply_snapshot announces
 		-- nothing on the first one), and the mirror call above ran before that
@@ -475,6 +493,7 @@ PVP.setup_lobby_mirror = function(lobby)
 	end)
 
 	lobby:on(MPAPI.LobbyEvent.PLAYER_LEFT, function(player_id)
+		cocktail_unready(lobby, player_id)
 		local departed_name = departed_player_name(lobby, player_id)
 		local disconnected = disconnected_players[player_id]
 		cancel_disconnect_notice(player_id)
@@ -618,8 +637,8 @@ PVP.setup_lobby_mirror = function(lobby)
 	-- older echo over PVP.LOBBY.config would undo a change the host made after it (and
 	-- the next write would then carry the stale value), so while a write of ours is
 	-- still in flight the host mirrors the metadata with those writes laid over it.
-	-- Keys only the server set (cocktail_recipe, the referee checkpoint) still come
-	-- through. Entries expire in case the server never echoes one.
+	-- Keys missing from newer writes (e.g. the Cocktail on a settings edit) still
+	-- come through. Entries expire in case the server never echoes one.
 	local PENDING_ECHO_SECONDS = 5
 	local pending_echoes = {}
 	if not lobby._local_mode and not lobby._pvp_metadata_tracked then
@@ -661,6 +680,23 @@ PVP.setup_lobby_mirror = function(lobby)
 		if mirror_metadata(lobby, pending_host_writes()) == false then
 			return
 		end
+		-- Read the actual echo, not a pending local write. A snapshot, an
+		-- unrelated settings patch or a duplicate echo isn't another edit.
+		local revision = cocktail_revision()
+		if revision and revision ~= last_cocktail_revision and PVP._pvp_kind == PVP.LobbyAccess.PRIVATE then
+			last_cocktail_revision = revision
+			local change = lobby._pvp_cocktail_change
+			if not lobby.is_host then
+				PVP.reset_ready_state()
+				PVP.signal_ready(false)
+			elseif change and change.revision == revision then
+				change.waiting = {}
+				for _, player in ipairs(lobby:get_players()) do
+					if player.id ~= lobby.player_id then change.waiting[player.id] = true end
+				end
+				if not next(change.waiting) then lobby._pvp_cocktail_change = nil end
+			end
+		end
 		-- Passive: whatever changed the settings (or created the lobby), the host re-checks the
 		-- verdict against the mirrored config and republishes only if it moved.
 		PVP.refresh_verified_lobby(lobby)
@@ -696,6 +732,10 @@ PVP.setup_lobby_mirror = function(lobby)
 	lobby:on(MPAPI.LobbyEvent.HOST_CHANGED, function(host_id)
 		-- Host-only actions are taken from this player now (pvp_api/actions/_helpers.lua).
 		PVP._pvp_action_helpers.note_host(lobby, host_id)
+		lobby._pvp_cocktail_change = nil
+		if lobby.is_host and PVP._pvp_kind == PVP.LobbyAccess.PRIVATE then
+			PVP._pvp_gamemode = (lobby:get_metadata() or {}).queue_mode or PVP._pvp_gamemode
+		end
 		mirror_players(lobby)
 		-- The host left mid-run (a crash, a dropped connection) and the server
 		-- made us host: the referee is ours now.
@@ -707,6 +747,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		-- itself is opened by MPAPI.BanPick).
 		PVP.SETUP.continue(lobby)
 		MPAPI.refresh_current_view()
+		if PVP.lobby_opts then PVP.lobby_opts.refresh() end
 	end)
 
 	lobby:on(MPAPI.LobbyEvent.SETUP_CHANGED, function()
@@ -750,6 +791,9 @@ PVP.setup_lobby_mirror = function(lobby)
 	-- the server rather than from PVP's own actions (whose handlers do the same work).
 	lobby:on(MPAPI.LobbyEvent.PLAYER_READY_CHANGED, function(player_id, ready)
 		if MPAPI.has_server_referee(lobby) then
+			if not ready then cocktail_unready(lobby, player_id) end
+			local change = lobby._pvp_cocktail_change
+			if change and (not change.waiting or change.waiting[player_id]) then return end
 			PVP.set_player_ready(player_id, ready)
 		end
 	end)
