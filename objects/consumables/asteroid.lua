@@ -8,11 +8,11 @@ SMODS.Atlas({
 	py = 95,
 })
 
--- Broadcasts the "an asteroid was used" event to the opponent; the receiver's
+-- Broadcasts the launched asteroids to the opponent in one message; for each one the receiver's
 -- receive downgrades their own best-leveled visible hand by 1 (was action_asteroid).
-function PVP.broadcast_asteroid()
+function PVP.broadcast_asteroids(count)
 	local center = G.P_CENTERS["c_mp_asteroid"]
-	if center then center:sync({}) end
+	if center then center:sync({ count = count }) end
 end
 
 MPAPI.Consumable({
@@ -37,7 +37,7 @@ MPAPI.Consumable({
 		if target and context.from ~= target then
 			return
 		end
-		PVP.UI.show_asteroid_hand_level_up()
+		PVP.UI.show_asteroid_hand_level_up(context.data.count)
 	end,
 	use = function(self, card, area, copier)
 		local asteroids = PVP.GAME.asteroids

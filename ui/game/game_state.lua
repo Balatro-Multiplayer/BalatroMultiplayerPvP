@@ -37,9 +37,7 @@ function Game:update_draw_to_hand(dt)
 					end
 					G.E_MANAGER:add_event(Event({
 						func = function()
-							for i = 1, PVP.GAME.asteroids do
-								PVP.broadcast_asteroid()
-							end
+							PVP.broadcast_asteroids(PVP.GAME.asteroids)
 							PVP.GAME.asteroids = 0
 							return true
 						end,
