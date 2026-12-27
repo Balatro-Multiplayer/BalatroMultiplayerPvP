@@ -2,6 +2,7 @@
 -- Exercise the menu definitions and callbacks without a renderer or a server.
 local api = (os.getenv("MPAPI_DIR") or "../BalatroMultiplayerAPI") .. "/"
 local connected, clipboard, overlay, page, intent, joined, created
+local reads, joins, notice = 0, 0
 local function noop() end
 Game = {}
 G = {
@@ -27,11 +28,16 @@ MPAPI = {
 		return { on = noop }
 	end,
 	join_lobby = function(_, code)
+		joins = joins + 1
 		joined = code
 		return {}
 	end,
 }
-love = { system = { getClipboardText = function() return clipboard end } }
+love = { system = { getClipboardText = function()
+	reads = reads + 1
+	return clipboard
+end } }
+function attention_text(args) notice = args.text end
 local strings = dofile("localization/en-us.lua").misc
 local shared = dofile(api .. "localization/en-us.lua").misc.dictionary
 function localize(key)
@@ -77,6 +83,7 @@ local function press(id)
 end
 
 assert(not control("mp_pvp_play_with_friends").button)
+assert(not control("mp_pvp_join_lobby_from_clipboard").button)
 assert(not control("mp_pvp_find_game").button)
 assert(not control("mp_pvp_leaderboard").button)
 press("mp_pvp_practice")
@@ -121,14 +128,35 @@ local input = control("mp_pvp_lobby_code_input")
 assert(input.all_caps and input.max_length == 6)
 press("mp_pvp_join_lobby_confirm")
 assert(overlay and not joined)
-clipboard = "not a code"
+assert(control("mp_pvp_paste_lobby_code").label[1] == "PASTE & JOIN")
+assert(reads == 0, "building the menu must not read the clipboard")
+input.ref_table[input.ref_value] = "DEF"
+for _, invalid in ipairs({ "", "abcd", "not a code", "ABC!23", "ABC0IO" }) do
+	clipboard, notice = invalid, nil
+	press("mp_pvp_paste_lobby_code")
+	assert(notice and overlay and not joined and input.ref_table[input.ref_value] == "DEF")
+end
+connected = false
+local before = reads
 press("mp_pvp_paste_lobby_code")
-assert(input.ref_table[input.ref_value] == "")
+assert(overlay and not joined and reads == before)
+connected = true
 clipboard = " abc123\n"
 press("mp_pvp_paste_lobby_code")
-assert(overlay and not joined and input.ref_table[input.ref_value] == "ABC123")
-press("mp_pvp_join_lobby_confirm")
-assert(not overlay and joined == "ABC123")
+assert(not overlay and joined == "ABC123" and joins == 1 and reads == before + 1)
+
+-- The main-menu shortcut goes through the queue guard with the original code.
+MPAPI.matchmaking.guard_queued = function(action)
+	resume = action
+	return true
+end
+clipboard = "xy z45"
+press("mp_pvp_join_lobby_from_clipboard")
+assert(not overlay and joins == 1 and reads == before + 2)
+MPAPI.matchmaking.guard_queued = function() return false end
+clipboard = "ABC123"
+resume()
+assert(joined == "XYZ45" and joins == 2 and reads == before + 2)
 
 G.FUNCS.mp_pvp_join_lobby_by_code()
 input = control("mp_pvp_lobby_code_input")
@@ -137,5 +165,5 @@ input.ref_table[input.ref_value] = "DEF456"
 press("mp_pvp_join_lobby_confirm")
 assert(not overlay and joined == "DEF456")
 G.FUNCS.mp_pvp_join_lobby_from_clipboard()
-assert(joined == "ABC123")
+assert(joined == "ABC123" and joins == 4 and reads == before + 3)
 print("ok   Play navigation")

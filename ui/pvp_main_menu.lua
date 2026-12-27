@@ -33,6 +33,14 @@ function PVP.main_menu.create_buttons()
 		minh = 1.55,
 		scale = 0.6,
 	})
+	b.clipboard = connected_button({
+		id = "mp_pvp_join_lobby_from_clipboard",
+		label = { localize("b_join_lobby_clipboard"):upper() },
+		colour = G.C.PURPLE,
+		minw = 5.7,
+		minh = 0.6,
+		scale = 0.4,
+	})
 	M.find_game_args = {
 		id = "mp_pvp_find_game",
 		minw = 5.7,
@@ -80,11 +88,20 @@ function PVP.main_menu.create_buttons()
 		minh = 0.65,
 		scale = 0.4,
 	})
+	b.paste = connected_button({
+		id = "mp_pvp_paste_lobby_code",
+		button = "mp_pvp_join_lobby_from_clipboard",
+		label = { localize("b_pvp_paste_join_cap") },
+		colour = G.C.PURPLE,
+		minw = 2.65,
+		minh = 0.65,
+		scale = 0.4,
+	})
 	b.join = connected_button({
 		id = "mp_pvp_join_lobby_confirm",
 		label = { localize("b_pvp_join_cap") },
 		colour = G.C.RED,
-		minw = 2,
+		minw = 1.4,
 		minh = 0.65,
 		scale = 0.45,
 	})
@@ -155,6 +172,7 @@ PVP.build_pre_lobby_ui = function()
 							},
 						},
 					},
+					{ n = G.UIT.R, config = { align = "cl", padding = 0.1 }, nodes = { b.clipboard.node } },
 				},
 			},
 		},
@@ -196,21 +214,7 @@ end
 -- Keep the input's actual ref_table: the node returned by get_UIE_by_ID is a
 -- wrapper, not the node create_text_input writes to.
 local lobby_code = { text = "" }
-local code_input
 local CODE_LENGTH = 6
-
-local function clipboard_code()
-	local code = (love.system.getClipboardText and love.system.getClipboardText()) or ""
-	return code:gsub("%s", ""):upper()
-end
-
-G.FUNCS.mp_pvp_paste_lobby_code = function()
-	local code = clipboard_code()
-	if #code > CODE_LENGTH or not code:match("^[A-Z0-9]+$") then return end
-	lobby_code.text = code
-	-- Balatro builds individual letter nodes and a cursor from the initial value.
-	code_input:update()
-end
 
 G.FUNCS.mp_pvp_play_with_friends = function()
 	PVP.main_menu.create_buttons()
@@ -223,20 +227,16 @@ G.FUNCS.mp_pvp_play_with_friends = function()
 	end
 
 	lobby_code.text = ""
-	code_input = MPAPI.ui_element(function()
-		return ui.create_row({ align = "cm" }, {
-			create_text_input({
-				id = "mp_pvp_lobby_code_input",
-				ref_table = lobby_code,
-				ref_value = "text",
-				prompt_text = localize("k_lobby_code_cap"),
-				max_length = CODE_LENGTH,
-				all_caps = true,
-				w = 4,
-				h = 0.6,
-			}),
-		})
-	end)
+	local code_input = create_text_input({
+		id = "mp_pvp_lobby_code_input",
+		ref_table = lobby_code,
+		ref_value = "text",
+		prompt_text = localize("k_lobby_code_cap"),
+		max_length = CODE_LENGTH,
+		all_caps = true,
+		w = 4,
+		h = 0.6,
+	})
 
 	-- Nemesis with two players is a normal 1v1. Don't make the host pick
 	-- a format or duplicate the private ruleset default from pvp_api/flow.lua.
@@ -253,19 +253,8 @@ G.FUNCS.mp_pvp_play_with_friends = function()
 	})
 	local join = ui.create_column({ align = "cm", padding = 0.15, r = 0.2, colour = G.C.BLACK }, {
 		caption(localize("k_join_lobby_cap"), 0.5),
-		ui.create_row({ align = "cm" }, { code_input.node }),
-		ui.create_row({ align = "cm", padding = 0.1 }, {
-			UIBox_button({
-				button = "mp_pvp_paste_lobby_code",
-				label = { localize("b_pvp_paste_cap") },
-				colour = G.C.PURPLE,
-				minw = 2,
-				minh = 0.65,
-				scale = 0.45,
-				col = true,
-			}),
-			b.join.node,
-		}),
+		ui.create_row({ align = "cm" }, { code_input }),
+		ui.create_row({ align = "cm", padding = 0.1 }, { b.paste.node, b.join.node }),
 	})
 	G.FUNCS.overlay_menu({
 		definition = create_UIBox_generic_options({
@@ -289,11 +278,21 @@ G.FUNCS.mp_pvp_join_lobby_confirm = function()
 	end
 end
 
+-- Both buttons and TAB+V read once, on demand. Only send a plausible code
+-- (Nakama lobby/rpc.ts: five or six characters, excluding I, O and zero).
 G.FUNCS.mp_pvp_join_lobby_from_clipboard = function()
-	local code = clipboard_code()
-	if #code > 0 then
-		PVP.pvp_join_lobby(code)
+	if not MPAPI.is_connected() then return end
+	local code = (love.system.getClipboardText and love.system.getClipboardText()) or ""
+	code = code:gsub("%s", ""):upper()
+	if #code < 5 or #code > CODE_LENGTH or not code:match("^[A-HJ-NP-Z1-9]+$") then
+		attention_text({
+			text = localize("k_pvp_no_clipboard_code"), scale = 0.5, hold = 1.5,
+			major = G.ROOM_ATTACH, offset = { x = 0, y = -3.5 },
+		})
+		return
 	end
+	G.FUNCS.exit_overlay_menu()
+	PVP.pvp_join_lobby(code)
 end
 
 -- ── Practice overlay ─────────────────────────────────────────────────────────

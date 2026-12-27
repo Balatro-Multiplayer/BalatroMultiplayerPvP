@@ -1396,7 +1396,8 @@ return {
 			-- Play with Friends (ui/pvp_main_menu.lua)
 			b_pvp_play_with_friends_cap = "PLAY WITH FRIENDS",
 			b_pvp_more_modes_cap = "MORE MODES & PARTY",
-			b_pvp_paste_cap = "PASTE",
+			b_pvp_paste_join_cap = "PASTE & JOIN",
+			k_pvp_no_clipboard_code = "No lobby code on the clipboard.",
 			b_pvp_join_cap = "JOIN",
 			-- Find Game (ui/main_menu/find_game.lua)
 			k_pvp_ranked = "Ranked",
