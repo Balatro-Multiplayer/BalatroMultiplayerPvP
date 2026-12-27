@@ -12,6 +12,7 @@ PVP = {
 	SETUP = { apply_results = noop },
 	LobbyAccess = {},
 	TRAP_ROW = { on_player_back = noop, forget = noop },
+	referee_on_player_disconnected = noop,
 	AnteTimer = { on_opponent_back = noop },
 	reconcile_round = noop,
 	referee_on_player_reconnected = noop,

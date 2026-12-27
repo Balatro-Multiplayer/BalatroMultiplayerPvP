@@ -417,6 +417,71 @@ local function resolve_pending_death()
 	return true
 end
 
+local SLOT_ORDER = { Small = 0, Big = 1, Boss = 2 }
+local SLOT_OF_BLIND = { bl_small = "Small", bl_big = "Big" }
+
+-- Where blind_key ("ante:slot") sits in the run, to compare blinds.
+local function blind_index(blind_key)
+	local ante, slot = tostring(blind_key):match("^(%d+):(%a+)$")
+	return ante and SLOT_ORDER[slot] and tonumber(ante) * 3 + SLOT_ORDER[slot]
+end
+
+-- The blind the player is in or has next, from their location text ("loc_shop-bl_big").
+local function location_index(pl)
+	local blind = pl.location and pl.location:match("%-(.+)$")
+	-- Clients report ante 0 at the start and never 1, so 0 is the first ante.
+	return blind and math.max(pl.ante, 1) * 3 + SLOT_ORDER[SLOT_OF_BLIND[blind] or "Boss"]
+end
+
+local function playing_blind(pl, blind_key)
+	return pl.location and pl.location:find("^loc_playing") and location_index(pl) == blind_index(blind_key)
+end
+
+-- Blinds the player still has to finish up to and including blind_key; nil when unknown.
+local function blinds_left(pl, blind_key)
+	local target, at = blind_index(blind_key), location_index(pl)
+	return target and at and target - at + 1
+end
+
+-- Each failed blind costs one life, so more lives than blinds left can't run out.
+local function cannot_lose(pl, blind_key)
+	local left = blinds_left(pl, blind_key)
+	return left ~= nil and pl.lives > left
+end
+
+-- The survivor's id when `dead`'s death on blind_key is kept from them: they haven't
+-- reached that blind, and could skip it on the news.
+local function survivor_kept_unaware(dead, blind_key)
+	local survivor_id = opponent_of(dead.id)
+	if not (is_two_player_match() and blind_key and survivor_id) or PVP.REF.pending_death then return nil end
+	local results = PVP.REF.blind_results[survivor_id]
+	local survivor = ref_player(survivor_id)
+	local played = results and results[blind_key] ~= nil
+	if played or playing_blind(survivor, blind_key) or cannot_lose(survivor, blind_key) then return nil end
+	return survivor_id
+end
+
+local function lives_hidden_from(id)
+	local pending = PVP.REF.pending_death
+	return pending and pending.hidden and pending.player_id == id and pending.opponent_id or nil
+end
+
+local function send_to(id, key, params)
+	MPAPI.get_current_lobby():action(MPAPI.ActionTypes[key]):send(id, params)
+end
+
+-- Tells everyone a player's lives. A death kept from hidden_from goes to the dead
+-- player alone, so the survivor's game never holds it and still shows the last life.
+local function send_lives(pl, hidden_from, lost)
+	local params = { player_id = pl.id, lives = pl.lives, lost = lost }
+	if not hidden_from then
+		broadcast("pvp_player_lives", params)
+		return
+	end
+	send_to(pl.id, "pvp_player_lives", params)
+	send_to(hidden_from, "pvp_player_lives", { player_id = pl.id, lives = 1 })
+end
+
 -- Asks the server to hold the run open for a pending death. is_current (optional)
 -- says whether the pending death is still the one asked about; a hold that answers
 -- after it settled is released at once. on_refused runs when the server cannot
@@ -454,7 +519,15 @@ local function begin_pending_death(dead)
 	if not (is_two_player_match() and blind_key and opponent_id) or PVP.REF.pending_death then
 		return false
 	end
-	PVP.REF.pending_death = { player_id = dead.id, opponent_id = opponent_id, blind_key = blind_key, held = 0 }
+	local survivor = ref_player(opponent_id)
+	if cannot_lose(survivor, blind_key) then return false end
+	PVP.REF.pending_death = {
+		player_id = dead.id,
+		opponent_id = opponent_id,
+		blind_key = blind_key,
+		held = 0,
+		hidden = survivor_kept_unaware(dead, blind_key) ~= nil,
+	}
 	if resolve_pending_death() then
 		return true
 	end
@@ -465,11 +538,16 @@ local function begin_pending_death(dead)
 		PVP.REF.pending_death = nil
 	end, function(held)
 		pending.held = held and 1 or 0
-		broadcast("pvp_death_pending", {
+		local params = {
 			player_id = pending.player_id,
 			opponent_id = pending.opponent_id,
 			blind_key = pending.blind_key,
-		})
+		}
+		if pending.hidden then
+			send_to(pending.player_id, "pvp_death_pending", params)
+		else
+			broadcast("pvp_death_pending", params)
+		end
 		PVP.referee_checkpoint()
 	end)
 	return true
@@ -830,7 +908,7 @@ function PVP.referee_on_player_reconnected(player_id)
 		broadcast("pvp_team_roster", { roster = roster })
 	end
 	for id, other in pairs(PVP.REF.players) do
-		broadcast("pvp_player_lives", { player_id = id, lives = other.lives })
+		send_lives(other, lives_hidden_from(id))
 	end
 	if PVP.LOBBY.config.team_based then
 		for team_id, lives in pairs(PVP.REF.team_lives or {}) do
@@ -993,7 +1071,7 @@ end
 -- Broadcasts the loser's new life count to everyone. `lost` marks a
 -- real loss (as opposed to the setup/restore/takeover broadcasts of a count),
 -- so the loser's client can log life_lost for the achievements.
-local function lose_life(pl, unguarded)
+local function lose_life(pl, unguarded, hidden_from)
 	if (pl.lives_blocker and not unguarded) or pl.lives <= 0 then
 		return
 	end
@@ -1001,7 +1079,7 @@ local function lose_life(pl, unguarded)
 	if not unguarded then
 		pl.lives_blocker = true
 	end
-	broadcast("pvp_player_lives", { player_id = pl.id, lives = pl.lives, lost = 1 })
+	send_lives(pl, hidden_from, 1)
 end
 
 -- The teammates of `team` (everyone of it still in the lobby), as ref players.
@@ -1039,12 +1117,12 @@ end
 -- unchanged); Teams must decrement its SHARED pool once and mirror the new value
 -- onto every teammate, or these paths would desync an individual's pl.lives from
 -- their team's actual pool (the pool is the only thing check_team_win reads).
-local function team_lose_life(pl, unguarded)
+local function team_lose_life(pl, unguarded, hidden_from)
 	if pl.lives <= 0 then
 		return
 	end
 	if not PVP.LOBBY.config.team_based then
-		lose_life(pl, unguarded)
+		lose_life(pl, unguarded, hidden_from)
 		return
 	end
 	local team = pl.team_id
@@ -1866,6 +1944,9 @@ function PVP.referee_on_set_ante(from, params)
 	end
 	local pl = ref_player(from)
 	pl.ante = tonumber(params.ante) or pl.ante
+	-- A blind still reported as being played was entered in the old ante: where the
+	-- player is now is unknown until their next location.
+	if pl.location and pl.location:find("^loc_playing") then pl.location = nil end
 
 	-- Manhunt: the Runner "escapes" by clearing ante 8 (reaching ante 9) without
 	-- ever being caught -- an immediate win, mirroring the ante>8 natural-stop
@@ -1960,7 +2041,7 @@ function PVP.referee_on_fail_round(from)
 	end
 	local pl = ref_player(from)
 	if PVP.LOBBY.config.death_on_round_loss then
-		team_lose_life(pl)
+		team_lose_life(pl, false, pl.lives == 1 and survivor_kept_unaware(pl, pl.failed_blind) or nil)
 	end
 	if PVP.REF.pending_death then
 		resolve_pending_death()
@@ -2042,9 +2123,35 @@ function PVP.referee_on_blind_result(from, params)
 	end
 end
 
+-- A survivor who can no longer lose wins here; one kept unaware is told on entering
+-- the blind their opponent died on.
+function PVP.referee_on_location(from, params)
+	if not is_host() or not PVP.REF.players[from] then return end
+	local pl = ref_player(from)
+	pl.location = type(params.location) == "string" and params.location or nil
+	local pending = PVP.REF.pending_death
+	if not (pending and pending.opponent_id == from) then return end
+	if cannot_lose(pl, pending.blind_key) then
+		PVP.REF.pending_death = nil
+		declare_outcome({ winner_id = from })
+	elseif pending.hidden and playing_blind(pl, pending.blind_key) then
+		pending.hidden = false
+		send_lives(ref_player(pending.player_id))
+		send_to(from, "pvp_death_pending", {
+			player_id = pending.player_id,
+			opponent_id = pending.opponent_id,
+			blind_key = pending.blind_key,
+		})
+	else
+		return
+	end
+	PVP.referee_checkpoint()
+end
+
 -- A player left while a pending death waits (called on every client from
--- PLAYER_LEFT and pvp_forfeit). The dead player leaving is not a forfeit. The
--- opponent leaving before beating the blind makes the dead player the winner.
+-- PLAYER_LEFT and pvp_forfeit). In a 2-player match the dead player leaving loses;
+-- with more players or teams it is not a forfeit. The opponent leaving before
+-- beating the blind makes the dead player the winner.
 -- Returns true when the leave belongs to the pending death, so the caller skips
 -- the gamemode's forfeit hook.
 function PVP.referee_pending_death_on_player_gone(player_id)
@@ -2069,14 +2176,28 @@ function PVP.referee_pending_death_on_player_gone(player_id)
 		end
 		return true
 	end
-	local pending = PVP.GAME.pending_death
+	-- The host's own record: a survivor kept unaware has none on their client.
+	local pending = is_host() and PVP.REF.pending_death or PVP.GAME.pending_death
 	if not pending or not pending.opponent_id or (player_id ~= pending.player_id and player_id ~= pending.opponent_id) then
 		return false
 	end
 	if is_host() then
-		resolve_pending_death()
+		if player_id == pending.player_id then
+			PVP.REF.pending_death = nil
+			declare_outcome({ winner_id = pending.opponent_id })
+		else
+			resolve_pending_death()
+		end
 	end
 	return true
+end
+
+-- A player out of lives who drops has nothing left to wait for: they lose there.
+function PVP.referee_on_player_disconnected(player_id)
+	local pending = PVP.REF.pending_death
+	if is_host() and pending and pending.player_id == player_id then
+		PVP.referee_pending_death_on_player_gone(player_id)
+	end
 end
 
 -- failPvPTimer: sender loses the PvP round on the timer (always a life; round or
@@ -2533,7 +2654,7 @@ function PVP.referee_take_over()
 	PVP._ref_takeover = { source = source, at = love.timer and love.timer.getTime() or os.time() }
 	-- Everyone's Lives box reads the referee's record from here on.
 	for id, pl in pairs(PVP.REF.players) do
-		broadcast("pvp_player_lives", { player_id = id, lives = pl.lives })
+		send_lives(pl, lives_hidden_from(id))
 	end
 	if PVP.LOBBY.config.team_based then
 		for team_id, lives in pairs(PVP.REF.team_lives or {}) do

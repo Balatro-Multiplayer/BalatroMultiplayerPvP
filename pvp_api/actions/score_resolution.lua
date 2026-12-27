@@ -30,6 +30,7 @@ end)
 -- stray non-target player's location update is simply ignored, exactly like
 -- referee.lua's own guards against off-target senders.
 A("pvp_location", function(_at, from, params)
+	PVP.referee_on_location(from, params or {})
 	if from == self_id() then
 		return
 	end
