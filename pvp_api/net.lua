@@ -137,9 +137,6 @@ local ROUTES = {
 	blindResult = function(msg)
 		report("pvp_blind_result", { ante = msg.ante, blind = msg.blind, beaten = msg.beaten })
 	end,
-	failPvPTimer = function(_msg)
-		broadcast("pvp_fail_pvp_timer", {})
-	end,
 	setLocation = function(msg)
 		broadcast("pvp_location", { location = msg.location })
 	end,
