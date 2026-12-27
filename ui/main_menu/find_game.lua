@@ -71,7 +71,7 @@ local RANKED_MODES = {
 -- above (e.g. "pvp_smallworld_casual" vs. gamemode_key "pvp_smallworld") -- `key` is just this
 -- page's own UI item id, unrelated to the wire gamemode key.
 local CASUAL_MODES = {
-	{ key = "pvp_nemesis", name = "Nemesis",
+	{ key = "pvp_nemesis", name_key = "k_pvp_gamemode_nemesis",
 		desc = { "One Nemesis,", "head to head" }, uses_order = true,
 		queue_button = "mp_pvp_queue_casual_nemesis", gamemode_key = "pvp_nemesis", colour = HEX(MODE_COLOUR.nemesis), chip_row = CHIP_ROW.nemesis },
 	{ key = "pvp_royale", name = { "Battle", "Royale" },

@@ -6,7 +6,7 @@ local O = PVP.lobby_opts
 local function publish()
 	local lobby = MPAPI.get_current_lobby()
 	if lobby and lobby.is_host then
-		lobby:set_metadata(PVP.pvp_lobby_metadata(PVP._pvp_gamemode, PVP._pvp_kind))
+		return lobby:set_metadata(PVP.pvp_lobby_metadata(PVP._pvp_gamemode, PVP._pvp_kind))
 	end
 end
 
@@ -83,33 +83,82 @@ G.FUNCS.mp_pvp_opt_category = function(e)
 	O.refresh()
 end
 
--- The rulesets a private lobby's host can pick, in header order.
-local function ruleset_keys()
-	local R = PVP.RulesetKey
-	return { R.VANILLA, R.BALANCED, R.EXPANDED, R.ALMANAC, R.SMALLWORLD }
+-- The badge pickers and Options arrows share the same order and eligibility.
+function O.format_keys(field)
+	if field == "queue_mode" then return PVP.PRIVATE_LOBBY_MODES end
+	if field == "ruleset" then
+		local R = PVP.RulesetKey
+		return { R.VANILLA, R.BALANCED, R.EXPANDED, R.ALMANAC, R.SMALLWORLD }
+	end
+	return {}
 end
 
-G.FUNCS.mp_pvp_opt_ruleset = function(e)
-	if not O.can_edit() then
-		return
-	end
-	local keys = ruleset_keys()
-	local current = 1
+function O.format_editable(lobby, field)
+	if field == "queue_mode" then return PVP.can_switch_private_lobby_mode(lobby) end
+	return field == "ruleset" and PVP.can_inspect_private_format(lobby) and lobby.is_host
+end
+
+function O.format_compatible(lobby, field, key)
+	local config = PVP.LOBBY.config
+	return PVP.private_format_compatible(lobby,
+		field == "queue_mode" and key or config.queue_mode,
+		field == "ruleset" and key or config.ruleset)
+end
+
+-- A full lap without an alternative (e.g. Almanac) means no arrows.
+function O.next_format(lobby, field, dir)
+	if not O.format_editable(lobby, field) then return end
+	local keys = O.format_keys(field)
+	local current = PVP.LOBBY.config[field]
 	for i, key in ipairs(keys) do
-		if key == PVP.LOBBY.config.ruleset then
-			current = i
+		if key == current then
+			for step = 1, #keys - 1 do
+				local candidate = keys[(i - 1 + dir * step) % #keys + 1]
+				if O.format_compatible(lobby, field, candidate) then return candidate end
+			end
 		end
 	end
-	local dir = e.config.ref_table.dir
-	local next_index = (current - 1 + dir) % #keys + 1
-	-- Skip Almanac when the current format or player count cannot play it.
-	local lobby = MPAPI.get_current_lobby()
-	if not PVP.private_format_compatible(lobby, PVP._pvp_gamemode, keys[next_index]) then
-		next_index = (next_index - 1 + (dir < 0 and -1 or 1)) % #keys + 1
+end
+
+local function select_format(lobby, field, key)
+	if not key or key == PVP.LOBBY.config[field] then return false end
+	if field == "queue_mode" then
+		-- Only a game mode change requests the atomic readiness reset.
+		return PVP.set_private_lobby_mode(key)
 	end
-	PVP.LOBBY.config.ruleset = keys[next_index]
-	O.state.focus_id = nil
-	changed()
+	for _, ruleset in ipairs(O.format_keys("ruleset")) do
+		if key == ruleset and O.format_compatible(lobby, field, key) then
+			PVP.LOBBY.config.ruleset = key
+			PVP.resolve_current_lobby_settings()
+			if publish() == false then
+				PVP.mirror_lobby_metadata(lobby)
+				return false
+			end
+			return true
+		end
+	end
+	return false
+end
+
+G.FUNCS.mp_pvp_format_picker = function(e)
+	local ref = e.config.ref_table
+	if PVP.can_inspect_private_format(ref.lobby) and #O.format_keys(ref.field) > 0 then
+		O.open_picker(ref.field)
+	end
+end
+
+G.FUNCS.mp_pvp_opt_format = function(e)
+	local ref = e.config.ref_table
+	local lobby, field = ref.lobby, ref.field
+	if not O.format_editable(lobby, field) then return end
+	local key = ref.dir and O.next_format(lobby, field, ref.dir) or ref.key
+	if not select_format(lobby, field, key) then return end
+	if ref.dir then
+		O.state.focus_id = e.config.id
+		O.refresh()
+	else
+		G.FUNCS.exit_overlay_menu()
+	end
 end
 
 -- Hover or controller focus on a row or tile points the description pane at it.

@@ -32,14 +32,28 @@ function PVP.reset_ruleset_to_gamemode_default(gamemode_key, kind)
 end
 
 -- A Party is also private on the transport, but has no game of its own.
-function PVP.can_edit_private_lobby()
-	local lobby = MPAPI.get_current_lobby()
+local function is_private_game_lobby(lobby)
 	return lobby ~= nil
-		and lobby.is_host
 		and PVP._pvp_kind == PVP.LobbyAccess.PRIVATE
 		and lobby.type == MPAPI.LobbyType.PRIVATE
 		and not MPAPI.Party.is_party_lobby(lobby)
 		and not lobby:is_game_started()
+end
+
+function PVP.can_edit_private_lobby()
+	local lobby = MPAPI.get_current_lobby()
+	return is_private_game_lobby(lobby) and lobby.is_host
+end
+
+-- Wait for the first snapshot; never act on controls from a replaced lobby.
+function PVP.can_inspect_private_format(lobby)
+	return lobby == PVP.CURRENT_LOBBY and lobby == MPAPI.get_current_lobby()
+		and is_private_game_lobby(lobby) and PVP.LOBBY.config.queue_mode ~= nil
+end
+
+function PVP.can_switch_private_lobby_mode(lobby)
+	return PVP.can_inspect_private_format(lobby) and lobby.is_host
+		and lobby.can_reset_ready and lobby:can_reset_ready()
 end
 
 -- These are formats, not the content gamemode (Attrition for all four).
@@ -56,12 +70,9 @@ end
 -- Change the existing game in place, keeping the ruleset, deck and host's
 -- pinned settings. The metadata echo follows the same path on every client.
 function PVP.set_private_lobby_mode(mode)
-	if not PVP.can_edit_private_lobby() then return false end
 	local lobby = MPAPI.get_current_lobby()
 	local config = PVP.LOBBY.config
-	-- Wait for the first snapshot; never edit a lobby being replaced.
-	if lobby ~= PVP.CURRENT_LOBBY or not config.queue_mode or mode == config.queue_mode then return false end
-	if not lobby.can_reset_ready or not lobby:can_reset_ready() then return false end
+	if not PVP.can_switch_private_lobby_mode(lobby) or mode == config.queue_mode then return false end
 	if not PVP.private_format_compatible(lobby, mode, config.ruleset) then return false end
 	for _, key in ipairs(PVP.PRIVATE_LOBBY_MODES) do
 		if mode == key then

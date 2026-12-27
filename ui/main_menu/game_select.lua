@@ -26,7 +26,7 @@ local PRACTICE_MODES = {
 -- function because pvp_api (PVP.LobbyAccess) loads after the ui files.
 local function lobby_modes()
 	return {
-		{ key = "pvp_nemesis", name = "Nemesis",
+		{ key = "pvp_nemesis", name_key = "k_pvp_gamemode_nemesis",
 			desc = { "Face a different", "Nemesis every ante" }, button = "mp_pvp_create_lobby_nemesis", colour = HEX(MODE_COLOUR.nemesis), chip_row = CHIP_ROW.nemesis },
 		{ key = "pvp_royale", name = { "Battle", "Royale" },
 			desc = { "Free for all;", "bottom half lose" }, button = "mp_pvp_create_lobby_royale", colour = HEX(MODE_COLOUR.royale), chip_row = CHIP_ROW.royale },

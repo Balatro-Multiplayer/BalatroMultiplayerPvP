@@ -83,7 +83,9 @@ local function client(id, metadata, revision)
 				playerId = player, ready = true, readyRevision = revision or lobby.ready_revision,
 			})
 		end,
-		cycle = function(dir) env.G.FUNCS.mp_pvp_opt_ruleset({ config = { ref_table = { dir = dir } } }) end,
+		cycle = function(dir)
+			env.G.FUNCS.mp_pvp_opt_format({ config = { ref_table = { lobby = lobby, field = "ruleset", dir = dir } } })
+		end,
 	}
 end
 

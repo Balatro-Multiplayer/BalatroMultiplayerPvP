@@ -47,14 +47,17 @@ dofile("ui/lobby/options/actions.lua")
 PVP.lobby_opts.refresh = noop
 local F, R = G.FUNCS, PVP.RulesetKey
 local function fresh()
-	PVP.LOBBY = { config = { ruleset = R.EXPANDED }, deck = {}, setting_choices = {} }
+	PVP.CURRENT_LOBBY = lobby
+	PVP.LOBBY = { config = { ruleset = R.EXPANDED, queue_mode = "pvp_nemesis" }, deck = {}, setting_choices = {} }
 	PVP.resolve_current_lobby_settings()
 end
 local function set(key, value)
 	F.mp_pvp_opt_cycle({ cycle_config = { setting_key = key, setting_values = { value } }, to_key = 1 })
 end
 local function switch(dir)
-	F.mp_pvp_opt_ruleset({ config = { ref_table = { dir = dir } } })
+	for _ = 1, math.abs(dir) do
+		F.mp_pvp_opt_format({ config = { ref_table = { lobby = lobby, field = "ruleset", dir = dir < 0 and -1 or 1 } } })
+	end
 end
 local function reset(key)
 	F.mp_pvp_opt_reset({ config = { ref_table = { key = key } } })

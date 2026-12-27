@@ -59,7 +59,7 @@ local function part_tooltip(part)
 	return lines and { text = lines } or nil
 end
 
-local function part_node(part)
+local function part_node(part, picker)
 	local colour = part.style and PVP.MODE_COLOUR[part.style] and HEX(PVP.MODE_COLOUR[part.style]) or G.C.UI.TEXT_INACTIVE
 	local name = part.name_key and localize(part.name_key) or PVP.ruleset_display_name(part.ruleset_key) or part.ruleset_key
 	local nodes = {}
@@ -69,14 +69,16 @@ local function part_node(part)
 			{ n = G.UIT.O, config = { object = PVP.mode_chip_sprite(chip_row, 0.8) } },
 		} }
 	end
-	nodes[#nodes + 1] = { n = G.UIT.C, config = { align = "cm", padding = 0.05 }, nodes = {
-		{ n = G.UIT.R, config = { align = "cm" }, nodes = {
+	local labels = {}
+	if not picker then
+		labels[1] = { n = G.UIT.R, config = { align = "cm", maxw = 2.5 }, nodes = {
 			{ n = G.UIT.T, config = { text = localize(part.caption_key), scale = 0.3, colour = G.C.UI.TEXT_LIGHT } },
-		} },
-		{ n = G.UIT.R, config = { align = "cm" }, nodes = {
-			{ n = G.UIT.T, config = { text = name, scale = 0.5, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
-		} },
+		} }
+	end
+	labels[#labels + 1] = { n = G.UIT.R, config = { align = "cm", maxw = picker and 5 or 2.5 }, nodes = {
+		{ n = G.UIT.T, config = { text = name, scale = 0.5, colour = G.C.UI.TEXT_LIGHT, shadow = true } },
 	} }
+	nodes[#nodes + 1] = { n = G.UIT.C, config = { align = "cm", padding = 0.05 }, nodes = labels }
 	return {
 		n = G.UIT.C,
 		config = {
@@ -97,18 +99,31 @@ end
 -- One plate, also the Lobby Options header's (ui/lobby/options/screen.lua).
 PVP.lobby.build_mode_plate = part_node
 
--- The banner row, or nil when there is nothing known to name yet. The gamemode is
--- read from the lobby's own metadata, so a key left over from an earlier lobby is
--- never shown; the host's own key covers the moment before its first write lands.
+-- Include the host's pending writes, just like the settings mirror. Before the
+-- first snapshot only the host knows which mode this lobby was created with.
+function PVP.lobby.current_mode_parts(lobby)
+	local queue_mode = (lobby:get_metadata(true) or {}).queue_mode or (lobby.is_host and PVP._pvp_gamemode) or nil
+	return PVP.lobby_mode_parts(queue_mode, PVP.LOBBY.config.ruleset)
+end
+
 function PVP.lobby.build_mode_banner(lobby)
-	local queue_mode = (lobby:get_metadata() or {}).queue_mode or (lobby.is_host and PVP._pvp_gamemode) or nil
-	local parts = PVP.lobby_mode_parts(queue_mode, PVP.LOBBY.config.ruleset)
+	local parts = PVP.lobby.current_mode_parts(lobby)
 	if #parts == 0 then
 		return nil
 	end
 	local nodes = {}
 	for _, part in ipairs(parts) do
-		nodes[#nodes + 1] = part_node(part)
+		local plate = part_node(part)
+		if PVP.can_inspect_private_format(lobby) then
+			local config = plate.config
+			config.button = "mp_pvp_format_picker"
+			config.ref_table = { lobby = lobby, field = part.ruleset_key and "ruleset" or "queue_mode" }
+			config.hover, config.shadow = true, true
+			plate.nodes[#plate.nodes + 1] = { n = G.UIT.C, config = { align = "cm" }, nodes = {
+				{ n = G.UIT.T, config = { text = ">", scale = 0.45, colour = G.C.UI.TEXT_LIGHT } },
+			} }
+		end
+		nodes[#nodes + 1] = plate
 	end
 	return { n = G.UIT.R, config = { align = "cm", padding = 0.1 }, nodes = nodes }
 end

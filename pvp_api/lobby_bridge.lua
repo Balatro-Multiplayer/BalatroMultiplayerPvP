@@ -406,6 +406,14 @@ PVP.setup_lobby_mirror = function(lobby)
 		end
 	end
 
+	-- Pickers and Lobby Options depend on the host and the roster (Almanac)
+	-- as well as the current metadata.
+	local function refresh_options()
+		if PVP.lobby_opts and PVP.CURRENT_LOBBY == lobby then
+			PVP.lobby_opts.refresh()
+		end
+	end
+
 	local function refresh()
 		if PVP.UI and PVP.UI.update_connection_status then
 			pcall(PVP.UI.update_connection_status)
@@ -451,6 +459,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		PVP.TRAP_ROW.on_player_back(player_id)
 		PVP.refresh_verified_lobby(lobby)
 		refresh()
+		refresh_options()
 		check_version_mismatch()
 	end)
 
@@ -502,6 +511,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		end
 		if G.STAGE == G.STAGES.RUN then PVP.referee_resume_entry() end
 		refresh()
+		refresh_options()
 	end)
 
 	-- Phase 9: reconnect tail-replay. PLAYER_RECONNECTED fires to every lobby
@@ -588,10 +598,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		-- Setup may wait for the host's write of the rolled ruleset.
 		PVP.SETUP.continue(lobby)
 		MPAPI.refresh_current_view()
-		-- An open Lobby Options shows the new settings: a guest's follows the host's.
-		if PVP.lobby_opts then
-			PVP.lobby_opts.refresh()
-		end
+		refresh_options()
 	end)
 
 	-- A Party lobby's Find Game pillars grey a mode a player's standing
@@ -628,6 +635,7 @@ PVP.setup_lobby_mirror = function(lobby)
 		-- itself is opened by MPAPI.BanPick).
 		PVP.SETUP.continue(lobby)
 		MPAPI.refresh_current_view()
+		refresh_options()
 	end)
 
 	lobby:on(MPAPI.LobbyEvent.SETUP_CHANGED, function()
