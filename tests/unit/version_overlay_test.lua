@@ -41,6 +41,7 @@ dofile("lib/version_gate.lua")
 PVP.refresh_verified_lobby = function() end -- lib/verified_lobby.lua has its own test
 dofile("pvp_api/lobby_bridge.lua")
 
+love = { timer = { getTime = function() return 0 end } }
 local overlays = {}
 PVP.UI.UTILS.overlay_message = function(text)
 	overlays[#overlays + 1] = text

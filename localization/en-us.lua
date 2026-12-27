@@ -1816,6 +1816,7 @@ return {
 			k_amount_short = "Amt.",
 			k_filed_ex = "Filed!",
 			k_timer = "Timer",
+			k_timer_offline = "Offline",
 			k_timer_tip_can_start_1 = "Click to start your Nemesis's timer",
 			k_timer_tip_can_start_2 = "Click again to pause it",
 			k_timer_tip_can_pause_1 = "Your Nemesis's timer is running",
