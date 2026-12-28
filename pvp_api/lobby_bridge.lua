@@ -250,9 +250,10 @@ local function mirror_metadata(lobby)
 	local def = meta.queue_mode and PVP.PVP_GAMEMODES[meta.queue_mode]
 	local private_mode = def and kind == PVP.LobbyAccess.PRIVATE
 	for k, v in pairs(meta) do
-		-- The referee's own checkpoint (referee.lua) isn't lobby config.
+		-- Discovery and the referee's own checkpoint aren't game settings.
 		local mode_field = private_mode and k == "queue_mode"
-		if not mode_field and k ~= "deck" and k ~= "kind" and k ~= "setting_choices" and k ~= PVP.REF_CHECKPOINT_KEY then
+		if not mode_field and k ~= "deck" and k ~= "kind" and k ~= "setting_choices"
+			and k ~= "listed" and k ~= "player_limit" and k ~= PVP.REF_CHECKPOINT_KEY then
 			PVP.LOBBY.config[k] = v
 		end
 	end

@@ -1400,6 +1400,18 @@ return {
 			b_pvp_paste_join_cap = "PASTE & JOIN",
 			k_pvp_no_clipboard_code = "No lobby code on the clipboard.",
 			b_pvp_join_cap = "JOIN",
+			b_pvp_public_lobbies = "PUBLIC LOBBIES",
+			k_pvp_listing = "Public lobby",
+			k_pvp_listing_tip = "Anyone can find and join while seats are open.",
+			k_pvp_listing_limit = "Player limit",
+			k_pvp_listing_loading = "Looking for open lobbies...",
+			k_pvp_listing_empty = "No open lobbies. Host one from Play with Friends.",
+			k_pvp_listing_error = "Public lobbies unavailable on this server.",
+			k_pvp_listing_unknown = "Unknown settings",
+			k_pvp_listing_different_decks = "Different Decks",
+			b_pvp_listing_refresh = "Refresh",
+			b_pvp_listing_details = "Details",
+			b_pvp_listing_list = "All lobbies",
 			-- Find Game (ui/main_menu/find_game.lua)
 			k_pvp_ranked = "Ranked",
 			-- Pending death waiting screen (ui/game/pending_death.lua)

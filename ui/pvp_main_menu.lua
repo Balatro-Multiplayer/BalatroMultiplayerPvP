@@ -41,6 +41,16 @@ function PVP.main_menu.create_buttons()
 		minh = 0.6,
 		scale = 0.4,
 	})
+	if MPAPI.list_lobbies and MPAPI.join_listed_lobby then
+		b.public_lobbies = connected_button({
+			id = "mp_pvp_public_lobbies",
+			label = { localize("b_pvp_public_lobbies") },
+			colour = G.C.BLUE,
+			minw = 5.7,
+			minh = 0.6,
+			scale = 0.4,
+		})
+	end
 	M.find_game_args = {
 		id = "mp_pvp_find_game",
 		minw = 5.7,
@@ -181,7 +191,9 @@ PVP.build_pre_lobby_ui = function()
 							},
 						},
 					},
-					{ n = G.UIT.R, config = { align = "cl", padding = 0.1 }, nodes = { b.clipboard.node } },
+					{ n = G.UIT.R, config = { align = "cl", padding = 0.1 }, nodes = {
+						b.clipboard.node, b.public_lobbies and b.public_lobbies.node,
+					} },
 				},
 			},
 		},

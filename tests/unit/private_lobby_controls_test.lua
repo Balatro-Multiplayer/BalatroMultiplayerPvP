@@ -198,3 +198,113 @@ PVP.CURRENT_LOBBY = {}
 G.FUNCS.mp_pvp_opt_format(old_choice)
 assert(#writes == count)
 print("ok   private lobby pickers, header controls, focus and permissions")
+
+-- A listing is a host metadata edit, never a queue or a Ready reset.
+dofile("ui/lobby/listing.lua")
+PVP.CURRENT_LOBBY = lobby
+lobby._metadata_writes = {}
+lobby._game.ready.guest = true
+PVP.mirror_lobby_metadata(lobby)
+local toggle, up, down = "mp_pvp_toggle_listing", "mp_pvp_limit_up", "mp_pvp_limit_down"
+local function listing_control(id)
+	return find(PVP.lobby.build_listing_controls(lobby), id)
+end
+local old_toggle = listing_control(toggle)
+G.FUNCS[toggle](old_toggle)
+assert(#writes == count, "old server")
+lobby.server_features.lobby_listing = 1
+lobby.is_host = false
+assert(not listing_control(toggle).config.button)
+G.FUNCS[toggle](old_toggle)
+assert(#writes == count, "host migrated")
+lobby.is_host = true
+G.FUNCS[toggle](listing_control(toggle))
+assert(lobby:get_metadata(true).listed and lobby:get_metadata(true).player_limit == 2)
+assert(not writes[#writes].resetReady and lobby:is_player_ready("guest"))
+G.FUNCS[up](listing_control(up))
+assert(lobby:get_metadata(true).player_limit == 3)
+local old_down = listing_control(down)
+lobby._players.c = {}
+G.FUNCS[down](old_down)
+assert(lobby:get_metadata(true).player_limit == 3 and not listing_control(down))
+assert(PVP.listing_limit(lobby, "pvp_nemesis", R.EXPANDED) == 3)
+assert(PVP.set_private_lobby_mode("pvp_manhunt"))
+assert(writes[#writes].metadata.player_limit == 8 and writes[#writes].resetReady)
+lobby._players.c = nil
+assert(PVP.set_private_lobby_mode("pvp_nemesis"))
+assert(lobby:get_metadata(true).player_limit == 2)
+G.FUNCS[up](listing_control(up))
+click(rules)
+click(almanac)
+assert(lobby:get_metadata(true).player_limit == 2 and not listing_control(up))
+G.FUNCS[toggle](listing_control(toggle))
+assert(not lobby:get_metadata(true).listed and not listing_control(down))
+print("ok   listing permissions, limits, mode transitions and Almanac")
+
+-- Inspect 24 Workshop-style switches and five lobbies with the real
+-- settings resolver, overlay rebuilds and controller callbacks.
+dofile("ui/main_menu/public_lobbies.lua")
+local choices, listings = {}, {}
+for i = 1, 24 do
+	local key = "test_effect_" .. i
+	G.localization.misc.dictionary["k_pvp_set_" .. key] = "Effect " .. i
+	PVP.LOBBY_SETTINGS[#PVP.LOBBY_SETTINGS + 1] = { key = key, default = false, values = { false, true } }
+	choices[key] = true
+end
+local lookup = PVP.lobby_setting
+PVP.lobby_setting = function(key) return choices[key] or lookup(key) end
+G.P_CENTER_POOLS = { Stake = { { key = "stake_white" } } }
+G.P_CENTERS = { b_red = { set = "Back" } }
+PVP.UTILS = { get_deck_key_from_name = function(name) if name == "Red Deck" then return "b_red" end end }
+local translate = localize
+function localize(key)
+	if type(key) == "table" then return key.key end
+	return translate(key)
+end
+local hunt = PVP.listing_preview({
+	queue_mode = "pvp_manhunt", ruleset = R.EXPANDED,
+	setting_choices = { deck_mode = "draft", manhunt_hunter_lives = 9, starting_lives = 10, seed_mode = "set" },
+})
+assert(hunt.title == "Manhunt · Expanded" and hunt.subtitle == "Draft · Hunter Lives: 9")
+assert(#hunt.lines == 3 and hunt.lines[3] == "Seed: Set", "hidden lives and seed text must not be listed")
+local summary = { queue_mode = "pvp_nemesis", ruleset = R.EXPANDED, deck = "Red Deck", stake = 1, setting_choices = choices }
+local preview = PVP.listing_preview(summary)
+assert(preview.title == "Head-to-Head · Expanded" and preview.subtitle == "b_red · stake_white · Lives: 4")
+assert(#preview.lines == 24 and preview.lines[24] == "Effect 24: On")
+assert(PVP.LOBBY.config.ruleset == R.ALMANAC and not PVP.LOBBY.config.test_effect_1)
+assert(not PVP.listing_preview({ queue_mode = "unknown", ruleset = R.EXPANDED }))
+assert(not PVP.listing_preview({ queue_mode = "pvp_nemesis", ruleset = "unknown" }))
+for i = 1, 5 do
+	listings[i] = { matchId = tostring(i), revision = 2, summary = summary, playerCount = 1, maxPlayers = 2 }
+end
+local reply, joined
+MPAPI.is_connected = function() return true end
+MPAPI.list_lobbies = function(_, cb) reply = cb end
+MPAPI.get_current_lobby = noop
+PVP.pvp_join_listing = function(row) joined = row end
+G.FUNCS.mp_pvp_public_lobbies()
+reply(nil, listings)
+flush()
+assert(G.CONTROLLER.focused.target == control("listing_details_1") and not find(G.OVERLAY_MENU, "listing_join_5"))
+click("listing_next")
+click("listing_details_5")
+click("listing_next")
+click("listing_next")
+assert(G.CONTROLLER.focused.target == control("listing_next"))
+click(back)
+assert(G.CONTROLLER.focused.target == control("listing_details_5"))
+click("listing_join_5")
+assert(joined == listings[5] and not G.OVERLAY_MENU)
+G.FUNCS.mp_pvp_public_lobbies()
+reply({}, nil)
+flush()
+click("listing_refresh")
+reply(nil, {})
+flush()
+assert(not find(G.OVERLAY_MENU, "listing_details_1"))
+click("listing_refresh")
+click(back)
+reply(nil, listings)
+flush()
+assert(not G.OVERLAY_MENU, "a late reply reopened the menu")
+print("ok   paged listings and Workshop settings, focus, refresh and late replies")

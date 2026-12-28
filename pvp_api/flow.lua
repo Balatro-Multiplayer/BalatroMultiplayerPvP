@@ -60,6 +60,14 @@ end
 -- Small World is available as a ruleset, not as a fifth private format.
 PVP.PRIVATE_LOBBY_MODES = { "pvp_nemesis", "pvp_royale", "pvp_manhunt", "pvp_teams" }
 
+-- A listing limits new seats, not the underlying game's capacity. Never
+-- evict a friend when advertising an existing lobby or changing its mode.
+local listing_defaults = { pvp_nemesis = 2, pvp_royale = 16, pvp_manhunt = 8, pvp_teams = 4 }
+function PVP.listing_limit(lobby, mode, ruleset)
+	if ruleset == PVP.RulesetKey.ALMANAC then return 2 end
+	return math.min(lobby.max_players, math.max(#lobby:get_players(), listing_defaults[mode] or lobby.max_players))
+end
+
 -- Shared by the pickers, metadata writes and match start. A lone host can
 -- configure Almanac; the general start gate already requires an opponent.
 function PVP.private_format_compatible(lobby, mode, ruleset)
@@ -132,6 +140,12 @@ function PVP.pvp_lobby_metadata(gamemode_key, kind)
 		end
 		meta.deck_mode = PVP.LOBBY.config.deck_mode or PVP.DeckMode.SELECT
 		meta.verified_lobby = PVP.compute_verified_lobby()
+		local lobby = MPAPI.get_current_lobby and MPAPI.get_current_lobby()
+		local before = lobby and lobby:get_metadata(true)
+		if before and before.listed and (before.queue_mode ~= meta.queue_mode or
+			(before.ruleset == PVP.RulesetKey.ALMANAC) ~= (meta.ruleset == PVP.RulesetKey.ALMANAC)) then
+			meta.player_limit = PVP.listing_limit(lobby, meta.queue_mode, meta.ruleset)
+		end
 	end
 	return meta
 end
@@ -194,27 +208,26 @@ end
 
 -- (Ready system + lobby button handlers live in ui/pvp_lobby.lua.)
 
-function PVP.pvp_join_lobby(code)
-	if not code or code == "" then
-		return
-	end
-	code = tostring(code):gsub("%s", "")
-	-- Block joining while in matchmaking. The replay re-enters THIS function (not
-	-- MPAPI.join_lobby) so "Leave Queue & Continue" runs the full setup --
-	-- setup_lobby_mirror + its CONNECTED UI transition. Replaying the API
-	-- primitive would join server-side (the host sees you) but leave your client
-	-- stranded on the PvP menu.
-	if MPAPI.matchmaking.guard_queued(function() return PVP.pvp_join_lobby(code) end) then
-		return
-	end
-	local lobby = MPAPI.join_lobby(PVP.id, code)
+-- "Leave Queue & Continue" must replay the whole join, including the mirror.
+local function join_private(join, target)
+	if MPAPI.matchmaking.guard_queued(function() return join_private(join, target) end) then return end
+	local lobby = join(PVP.id, target)
 	if not lobby then
-		sendWarnMessage("pvp_join_lobby: failed to join " .. tostring(code), "MULTIPLAYER")
+		sendWarnMessage("pvp_join_lobby: failed to join", "MULTIPLAYER")
 		return
 	end
 	PVP._pvp_kind = PVP.LobbyAccess.PRIVATE
 	PVP.setup_lobby_mirror(lobby)
 	PVP.set_lobby_exit_page(lobby, "pvp_main_menu")
+end
+
+function PVP.pvp_join_lobby(code)
+	if not code or code == "" then return end
+	join_private(MPAPI.join_lobby, (tostring(code):gsub("%s", "")))
+end
+
+function PVP.pvp_join_listing(listing)
+	join_private(MPAPI.join_listed_lobby, listing)
 end
 
 -- Where the player lands when `lobby` closes, also after a run it closed during

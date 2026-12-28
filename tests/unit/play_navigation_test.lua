@@ -16,6 +16,11 @@ G = {
 PVP = { UI = {}, LOBBY = { config = {} }, setup_lobby_mirror = noop }
 MPAPI = {
 	is_connected = function() return connected end,
+	list_lobbies = noop,
+	join_listed_lobby = function(_, row)
+		joined = row
+		return {}
+	end,
 	set_logo_offset = noop,
 	GameModes = {},
 	GameMode = noop,
@@ -103,6 +108,7 @@ end
 
 assert(not control("mp_pvp_play_with_friends").button)
 assert(not control("mp_pvp_join_lobby_from_clipboard").button)
+assert(not control("mp_pvp_public_lobbies").button)
 assert(not control("mp_pvp_find_game").button)
 assert(not control("mp_pvp_leaderboard").button)
 press("mp_pvp_practice")
@@ -197,6 +203,15 @@ MPAPI.matchmaking.guard_queued = function() return false end
 clipboard = "ABC123"
 resume()
 assert(joined == "XYZ45" and joins == 2 and reads == before + 2)
+
+assert(control("mp_pvp_public_lobbies").label[1] == "PUBLIC LOBBIES")
+local listing = { matchId = "m", revision = 2 }
+MPAPI.matchmaking.guard_queued = function(action) resume = action return true end
+PVP.pvp_join_listing(listing)
+assert(joined == "XYZ45")
+MPAPI.matchmaking.guard_queued = function() return false end
+resume()
+assert(joined == listing and PVP._pvp_kind == PVP.LobbyAccess.PRIVATE)
 
 G.FUNCS.mp_pvp_join_lobby_by_code()
 input = control("mp_pvp_lobby_code_input")

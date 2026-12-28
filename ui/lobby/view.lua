@@ -28,6 +28,10 @@ PVP.build_in_lobby_ui = function()
 	-- gamemode, and a matchmade lobby is already committed to the queue's.
 	local is_private = lobby and not PVP.is_matchmaking() and MPAPI.Party.kind_known(lobby) and not MPAPI.Party.is_party_lobby(lobby)
 	local banner = is_private and L.build_mode_banner(lobby)
+	if banner and PVP.can_inspect_private_format(lobby) and (lobby.server_features or {}).lobby_listing == 1
+		and MPAPI.list_lobbies and not lobby.group_queue then
+		banner.nodes[#banner.nodes + 1] = L.build_listing_controls(lobby)
+	end
 	rows[#rows + 1] = banner or { n = G.UIT.R, config = { minh = 0.2 } }
 	if banner and PVP._pvp_kind == PVP.LobbyAccess.PRIVATE then
 		rows[#rows + 1] = L.build_rules_strip()
