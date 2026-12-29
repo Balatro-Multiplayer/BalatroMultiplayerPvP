@@ -1,3 +1,7 @@
+local function unspawnable_voucher(v)
+	return v.set == "Voucher" and type(v.in_pool) == "function" and not v:in_pool({})
+end
+
 MPAPI.Layer("smallworld", {
 	calculate = function(self, context)
 		if not context.apply_bans then
@@ -14,6 +18,7 @@ MPAPI.Layer("smallworld", {
 					and not (v.requires or v.hidden)
 					and k ~= "j_cavendish"
 					and not MPAPI.should_exclude_from_pool(v)
+					and not unspawnable_voucher(v)
 				then
 					local index = v.set .. (v.rarity or "")
 					tables[index] = tables[index] or {}
@@ -35,7 +40,13 @@ MPAPI.Layer("smallworld", {
 					pseudoshuffle(v, pseudoseed(k .. "_mp_smallworld" .. (pass > 1 and pass or "")))
 					local threshold = math.floor(0.5 + (#v * 0.75))
 					local ii = 1
-					if k == "Voucher" then ii = ii + 1 end
+					if k == "Voucher" then
+						if pass == 1 then
+							threshold = #v - 4
+						else
+							ii = ii + 1
+						end
+					end
 					for i, vv in ipairs(v) do
 						if ii <= threshold then
 							G.GAME.banned_keys[vv] = true

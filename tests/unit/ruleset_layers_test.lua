@@ -82,6 +82,16 @@ for _, name in ipairs(ruleset_names) do
 end
 check("balanced timer", resolved.balanced.pvp_timer_base_seconds, 60)
 check("expanded timer", resolved.expanded.pvp_timer_base_seconds, 60)
+local function has_layer(name, layer)
+	for _, l in ipairs(resolved[name]._layer_order) do
+		if l == layer then return true end
+	end
+	return false
+end
+check("smallworld has pvp_timer", has_layer("smallworld", "pvp_timer"), true)
+for _, field in ipairs({ "pvp_timer_base_seconds", "pvp_timer_hand_played_increment_seconds" }) do
+	check("smallworld " .. field, resolved.smallworld[field], resolved.expanded[field])
+end
 
 -- Glass is on in a ruleset when any layer it names is in that ruleset's layer chain.
 local glass_layers

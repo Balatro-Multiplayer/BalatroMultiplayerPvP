@@ -1,7 +1,10 @@
 -- Run from the repo root: luajit tests/unit/smallworld_vouchers_test.lua
-local active, opening, pool, rolls
-MPAPI = { Layer = function() end }
-PVP = { is_layer_active = function(key) return active and key == "smallworld" end }
+local active, opening, pool, rolls, layer
+MPAPI = {
+	Layer = function(_, def) layer = def end,
+	should_exclude_from_pool = function() return false end,
+}
+PVP = { LOBBY = { config = {} }, is_layer_active = function(key) return active and key == "smallworld" end }
 Back, Card, Tag = {}, {}, {}
 G = {}
 Game = {
@@ -56,4 +59,51 @@ check({ "v_grabber" }, { "v_blank" }, { "v_blank" }, 1)
 check(match_offers, {}, match_offers, 0, { savetext = {} })
 active = false
 check(match_offers, {}, match_offers, 0)
+
+local tier1 = {
+	"v_overstock_norm", "v_clearance_sale", "v_hone", "v_reroll_surplus", "v_crystal_ball", "v_telescope",
+	"v_grabber", "v_wasteful", "v_tarot_merchant", "v_planet_merchant", "v_seed_money", "v_blank",
+	"v_magic_trick", "v_hieroglyph", "v_directors_cut", "v_paint_brush",
+}
+function pseudoseed(key) return key end
+function pseudoshuffle(list, seed)
+	local n = #list
+	if n == 0 then return end
+	local copy = {}
+	for i = 1, n do copy[i] = list[(i + #seed) % n + 1] end
+	for i = 1, n do list[i] = copy[i] end
+end
+local function manhunt_pool() return PVP.LOBBY.config.manhunt end
+G.P_TAGS = {}
+G.P_CENTERS = {
+	v_mp_hieroglyph_manhunt = { set = "Voucher", in_pool = manhunt_pool },
+	v_mp_petroglyph_manhunt = { set = "Voucher", in_pool = manhunt_pool, requires = { "v_mp_hieroglyph_manhunt" } },
+	v_petroglyph = { set = "Voucher", requires = { "v_hieroglyph" } },
+}
+for _, key in ipairs(tier1) do G.P_CENTERS[key] = { set = "Voucher" } end
+
+local function survivors(manhunt, smallerworld)
+	PVP.LOBBY.config = { manhunt = manhunt, smallerworld = smallerworld }
+	PVP.LOBBY.code = smallerworld and "ABCDE" or nil
+	-- banned by attrition
+	G.GAME = { banned_keys = { v_hieroglyph = true, v_directors_cut = true } }
+	layer.calculate(layer, { apply_bans = true })
+	local left = {}
+	for key, v in pairs(G.P_CENTERS) do
+		if not v.requires and not G.GAME.banned_keys[key] and (not v.in_pool or v:in_pool({})) then
+			left[#left + 1] = key
+		end
+	end
+	table.sort(left)
+	return left
+end
+
+local left = survivors(false)
+assert(#left == 4, "want 4 vouchers, got " .. #left .. ": " .. table.concat(left, ","))
+for _, key in ipairs(left) do assert(key ~= "v_mp_hieroglyph_manhunt" and key ~= "v_hieroglyph") end
+assert(not G.GAME.banned_keys.v_mp_hieroglyph_manhunt)
+assert(#survivors(true) == 4)
+assert(#survivors(false, true) == 2)
+G.P_CENTERS = { v_a = { set = "Voucher" }, v_b = { set = "Voucher" }, v_c = { set = "Voucher" } }
+assert(#survivors(false) == 3)
 print("Small World opening voucher tests passed")
