@@ -248,21 +248,22 @@ local function mirror_metadata(lobby, pending_writes)
 	if kind and kind ~= PVP.LobbyAccess.PRACTICE then
 		PVP.resolve_current_lobby_settings()
 	end
-	-- A ruleset's default_modifiers (Experimental's pvp_timer + pressure_timer) are
-	-- layers on top of it for the whole lobby. Every client derives them from the
-	-- mirrored ruleset, so they follow a Lobby Options ruleset change and agree
-	-- without a metadata field of their own. The other modifiers are Trap
-	-- cards (the private lobby host's switch here, the Casual vote below) and
-	-- Bing Bong (private lobby only).
-	if PVP.LOBBY.config.ruleset then
-		MPAPI.apply_default_modifiers(PVP.LOBBY.config.ruleset)
-		if kind == PVP.LobbyAccess.PRIVATE and PVP.LOBBY.config.trap_cards then
-			MPAPI.add_modifier("traps")
+	-- Rebuild from the ordered schema on every mirror, including host changes.
+	-- A playback's local lobby instead carries the exact recorded chain.
+	local config = PVP.LOBBY.config
+	if config.ruleset then
+		MPAPI.apply_default_modifiers(config.ruleset)
+		if kind == PVP.LobbyAccess.PRIVATE then
+			local inherited = PVP.inherited_mutators(config.ruleset)
+			for _, setting in ipairs(PVP.LOBBY_SETTINGS) do
+				if setting.layer and config[setting.key] and not inherited[setting.key] then
+					MPAPI.add_modifier(setting.layer)
+				end
+			end
+		elseif kind == PVP.LobbyAccess.PRACTICE and type(meta.modifier_layers) == "string" then
+			MPAPI.modifiers_parse(meta.modifier_layers)
 		end
-		if kind == PVP.LobbyAccess.PRIVATE and PVP.LOBBY.config.bingbong then
-			MPAPI.add_modifier("bingbong")
-		end
-		PVP.LOBBY.config.modifier_layers = MPAPI.modifiers_serialize()
+		config.modifier_layers = MPAPI.modifiers_serialize()
 	end
 	-- With Different Decks a guest keeps their own pick; the host's deck is only the host's.
 	local own_deck = PVP.LOBBY.config.different_decks == true and not lobby.is_host

@@ -50,7 +50,7 @@ for _, s in ipairs(PVP.LOBBY_SETTINGS) do
 	check("default is a value: " .. s.key, PVP.lobby_setting_accepts(s, s.default), true)
 end
 
--- The verified baseline is the one the lobby used before the schema.
+-- Keep every existing baseline value, and require every new Workshop rule off.
 local OLD = {
 	ruleset = "ruleset_mp_expanded", starting_lives = 4, pvp_start_round = 2, gold_on_life_loss = true,
 	no_gold_on_round_loss = false, death_on_round_loss = true, the_order = true, normal_bosses = false,
@@ -58,12 +58,15 @@ local OLD = {
 	timer_increment_seconds = 60, pvp_countdown_seconds = 3, different_seeds = false, different_decks = false,
 	random_loadout = false, custom_seed = "random",
 }
-local count = 0
-for k, v in pairs(PVP.VERIFIED_DEFAULTS) do
-	count = count + 1
-	check("verified default " .. k, v, OLD[k])
+for k, v in pairs(OLD) do
+	check("verified default " .. k, PVP.VERIFIED_DEFAULTS[k], v)
 end
-check("verified default count", count, 20)
+for _, group in ipairs(PVP.WORKSHOP) do
+	check("group label " .. group.key, type(dictionary["k_pvp_group_" .. group.key]), "string")
+	for _, key in ipairs(group.items) do
+		check("verified only when off: " .. key, PVP.VERIFIED_DEFAULTS[key], false)
+	end
+end
 
 -- Metadata keys cover the old hand-kept list.
 local keys = {}

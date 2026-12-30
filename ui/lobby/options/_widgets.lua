@@ -90,6 +90,7 @@ function O.current_value(setting, config)
 end
 
 function O.control_id(setting)
+	if O.state.cat == "workshop" then return "mp_pvp_wall_" .. setting.key end
 	if setting.art then return "mp_pvp_tile_" .. setting.key end
 	return "mp_pvp_set_" .. setting.key
 end
@@ -249,11 +250,15 @@ function O.setting_tile(setting, ctx)
 	}
 end
 
+function O.in_category(setting, key)
+	return setting.cat == key or (key == "mutators" and setting.art ~= nil)
+end
+
 function O.category_button(category, ctx)
 	local selected = O.state.cat == category.key
 	local count = 0
 	for _, setting in ipairs(ctx.changed) do
-		if setting.cat == category.key then
+		if O.in_category(setting, category.key) then
 			count = count + 1
 		end
 	end
@@ -304,6 +309,11 @@ local function fact(label, value)
 	} }
 end
 
+function O.description(setting, config)
+	local variant = setting.description_variant and setting.description_variant(config)
+	return localize("k_pvp_set_" .. setting.key .. "_desc" .. (variant and "_" .. variant or ""))
+end
+
 -- The pane's contents for the focused setting.
 function O.build_pane()
 	local setting = O.state.focus and PVP.lobby_setting(O.state.focus)
@@ -314,8 +324,7 @@ function O.build_pane()
 	local rows = {
 		{ n = G.UIT.R, config = { align = "cl", minw = PANE_W, padding = 0.05 }, nodes = { text(O.label(setting), 0.55) } },
 	}
-	local variant = setting.description_variant and setting.description_variant(ctx.config)
-	local desc = localize("k_pvp_set_" .. setting.key .. "_desc" .. (variant and "_" .. variant or ""))
+	local desc = O.description(setting, ctx.config)
 	for line in (desc .. "\n"):gmatch("(.-)\n") do
 		rows[#rows + 1] = { n = G.UIT.R, config = { align = "cl", minw = PANE_W }, nodes = { text(line, 0.34) } }
 	end

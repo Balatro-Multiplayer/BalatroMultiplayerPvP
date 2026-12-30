@@ -46,6 +46,7 @@ PVP.LOBBY_SETTING_CATEGORIES = {
 	{ key = "loss" },
 	{ key = "clock" },
 	{ key = "mutators", layout = "tiles" },
+	{ key = "workshop", layout = "wall" },
 }
 
 PVP.LOBBY_SETTINGS = {
@@ -156,22 +157,47 @@ PVP.LOBBY_SETTINGS = {
 	},
 	{ key = "pvp_countdown_seconds", cat = "clock", values = { 0, 3, 5, 10 }, suffix = "s", default = 3 },
 
-	{ key = "trap_cards", cat = "mutators", default = false, art = "!" },
-	{ key = "bingbong", cat = "mutators", default = false, art = "B" },
-	{
-		key = "smallerworld",
-		cat = "mutators",
-		default = false,
-		art = "S",
+	-- Used by the league rulesets, not offered as an editable row.
+	{ key = "timer_forgiveness", default = 0, values = { 0, 1 }, hidden = true },
+}
+
+-- Chaos Lab's wall, in gameplay order (never click order). Each entry is one
+-- normal lobby setting. The Mutators page is a shortlist of these same switches.
+PVP.WORKSHOP = {
+	{ key = "economy", items = { "no_interest", "spartan", "discard_tax", "frugal", "inflation", "pricey_packs" } },
+	{ key = "constraints", items = { "shrinking_hand", "shared_pockets", "flipped_cards", "debuff_played_cards", "all_eternal" } },
+	{ key = "pool", items = { "bigger_shop", "gambling_opportunity", "no_uncommons", "no_red_seals", "smallworld", "smallerworld" } },
+	{ key = "scoring", items = { "glass_cannon", "score_instability", "chip_cap" } },
+	{ key = "chaos", items = { "trap_cards", "bingbong", "eeeee", "polymorph_spam" } },
+	{ key = "balance", items = { "wraith_rework", "dice_patch" } },
+	{ key = "content", items = { "sandbox_rotation", "sandbox_retired", "sandbox_extra_credit" } },
+	{ key = "starting", items = { "all_must_go", "divination", "psychosis", "skip_off", "twin_towers" } },
+}
+
+local shortlist = { trap_cards = "!", bingbong = "B", smallerworld = "S" }
+local overrides = {
+	trap_cards = { layer = "traps" },
+	sandbox_rotation = { implied_by = "sandbox" },
+	sandbox_extra_credit = { implied_by = "sandbox" },
+	-- A second pass of the ruleset's bans, not a separate layer.
+	smallerworld = {
+		layer = false,
 		when = { "ruleset", "ruleset_mp_smallworld" },
 		inactive = false,
 		shown = function(config)
 			return config.ruleset == "ruleset_mp_smallworld"
 		end,
 	},
-	-- Used by the league rulesets, not offered as an editable row.
-	{ key = "timer_forgiveness", default = 0, values = { 0, 1 }, hidden = true },
 }
+for _, group in ipairs(PVP.WORKSHOP) do
+	for _, key in ipairs(group.items) do
+		local setting = overrides[key] or {}
+		setting.key, setting.cat, setting.default = key, "workshop", false
+		setting.art = shortlist[key]
+		if setting.layer == nil then setting.layer = key end
+		PVP.LOBBY_SETTINGS[#PVP.LOBBY_SETTINGS + 1] = setting
+	end
+end
 
 -- The standard ruleset, which the header picks rather than a row.
 PVP.LOBBY_STANDARD_RULESET = "ruleset_mp_expanded"
@@ -181,6 +207,7 @@ for _, setting in ipairs(PVP.LOBBY_SETTINGS) do
 	if setting.values == nil and setting.type ~= "text" then
 		setting.values = BOOL
 	end
+	assert(not by_key[setting.key], "Duplicate lobby setting: " .. setting.key)
 	by_key[setting.key] = setting
 end
 
@@ -294,9 +321,29 @@ function PVP.lobby_settings_config_keys()
 	return keys
 end
 
+function PVP.inherited_mutators(ruleset_key)
+	local def = MPAPI.Rulesets and MPAPI.Rulesets[ruleset_key]
+	if not def then return {} end
+	-- Read the base only: the current runtime modifiers include the host's
+	-- own toggles, which must remain editable. Never mutate the ruleset.
+	local layers, inherited = {}, {}
+	for _, key in ipairs(def._layer_order or {}) do layers[key] = true end
+	for _, key in ipairs(def.default_modifiers or {}) do layers[key] = true end
+	for _, setting in ipairs(PVP.LOBBY_SETTINGS) do
+		if layers[setting.layer] or layers[setting.implied_by] then inherited[setting.key] = true end
+	end
+	return inherited
+end
+
 function PVP.lobby_settings_policy(ruleset_key)
 	local def = MPAPI.Rulesets and MPAPI.Rulesets[ruleset_key]
-	return def and def.lobby_settings or {}
+	if not def then return {} end
+	local policy = {}
+	for key, entry in pairs(def.lobby_settings or {}) do policy[key] = entry end
+	for key in pairs(PVP.inherited_mutators(ruleset_key)) do
+		policy[key] = { locked = true }
+	end
+	return policy
 end
 
 function PVP.lobby_setting_accepts(setting, value)

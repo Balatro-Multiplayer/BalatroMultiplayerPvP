@@ -76,10 +76,19 @@ G.FUNCS.mp_pvp_opt_restore = function()
 	changed()
 end
 
+G.FUNCS.mp_pvp_opt_clear_workshop = function()
+	if not O.can_edit() then return end
+	for _, setting in ipairs(PVP.LOBBY_SETTINGS) do
+		if setting.cat == "workshop" then PVP.LOBBY.setting_choices[setting.key] = nil end
+	end
+	O.state.focus_id = "mp_pvp_clear_workshop"
+	changed()
+end
+
 G.FUNCS.mp_pvp_opt_category = function(e)
 	O.state.cat = e.config.ref_table.key
 	O.state.focus = nil
-	O.state.focus_id = e.config.ref_table.focus_id
+	O.state.focus_id = O.state.cat == "workshop" and "mp_pvp_workshop_back" or e.config.ref_table.focus_id
 	O.refresh()
 end
 
