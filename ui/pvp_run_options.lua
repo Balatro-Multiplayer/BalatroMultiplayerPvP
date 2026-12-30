@@ -104,14 +104,10 @@ PVP.create_run_options = function()
 	-- Cancel vote: ends the match with no result, where a draw is a rated one.
 	local cancel = PVP.Cancel.button_state(lobby, PVP.is_practice_mode())
 	if cancel ~= PVP.Cancel.Button.HIDDEN then
-		local label = { localize("k_pvp_cancel_vote") }
-		local late_left = lobby:get_late_cancels_left()
-		if late_left then
-			label[2] = localize({ type = "variable", key = "k_pvp_cancel_late_left", vars = { late_left } })
-		end
 		add_row(MPAPI.disableable_button({
 			button = "mp_pvp_cancel_vote",
-			label = label,
+			label = { localize("k_pvp_cancel_vote") },
+			disabled_text = { localize("k_pvp_cancel_closed") },
 			colour = G.C.BLUE,
 			minw = 5,
 			enabled = cancel == PVP.Cancel.Button.OPEN,
