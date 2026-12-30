@@ -80,7 +80,7 @@ return function(engine, SHOOT)
 		code = "A",
 		mod_id = "p",
 		type = "private",
-		meta = { kind = "private", queue_mode = "pvp_nemesis" },
+		meta = { kind = "private", queue_mode = "pvp_nemesis", deck_mode = "select", ruleset = "ruleset_mp_expanded" },
 		get_metadata = function(s)
 			return s.meta
 		end,
@@ -98,6 +98,7 @@ return function(engine, SHOOT)
 		Party = { KIND = "party", is_party_lobby = function() return false end },
 		LobbyType = { PRIVATE = "private" },
 		LobbyFlow = {},
+		resolve_ruleset_field = function() return nil end,
 		Rulesets = {},
 		Gamemodes = {},
 		GameModes = {},
@@ -134,6 +135,7 @@ return function(engine, SHOOT)
 		GamemodeKey = {},
 		PVP_GAMEMODES = { pvp_nemesis = {} },
 		reset_ready_state = function() end,
+		cocktail_recipe = function() return lob.meta.cocktail_recipe end,
 		compute_verified_lobby = function() end,
 		MatchmakingPolicy = { cocktail_recipe = function() end },
 		validate_cocktail_recipe = function(r)
@@ -174,7 +176,7 @@ return function(engine, SHOOT)
 	end
 	options("workshop", "workshop")
 	options("1_select")
-	PVP.set_private_cocktail({ name = "Twelve's Cocktail", decks = { "b_zodiac", "b_painted", "b_mp_gradient" } })
+	assert(PVP.set_private_cocktail({ name = "Twelve's Cocktail", decks = { "b_zodiac", "b_painted", "b_mp_gradient" } }))
 	options("2_spotlight")
 	-- The original Spotlight picker predates the gallery.
 	if not G.FUNCS.mp_pvp_cocktail_gallery then

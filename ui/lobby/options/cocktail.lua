@@ -90,12 +90,13 @@ function O.cocktail_picker(ctx)
 		if entries[O.state.spotlight] then current = O.state.spotlight end
 		local entry = entries[current]
 		ref.mix = { name = options[current], decks = entry.decks }
+		local cycle = create_option_cycle({
+			id = CYCLE_ID, options = options, current_option = current, opt_callback = "mp_pvp_browse_cocktail",
+			colour = G.C.PURPLE, w = 8, scale = 0.58, no_pips = true,
+			code = ref.code, revision = ref.revision,
+		})
 		rows[#rows + 1] = row({
-			create_option_cycle({
-				id = CYCLE_ID, options = options, current_option = current, opt_callback = "mp_pvp_browse_cocktail",
-				colour = G.C.PURPLE, w = 8, scale = 0.58, no_pips = true,
-				code = ref.code, revision = ref.revision,
-			}),
+			{ n = G.UIT.C, config = { align = "cm" }, nodes = { cycle } },
 			button("k_pvp_use_cocktail", "mp_pvp_use_cocktail", ref, G.C.BLUE),
 		})
 		rows[#rows + 1] = ingredients(entry)
