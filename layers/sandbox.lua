@@ -85,16 +85,35 @@ function PVP.SANDBOX.get_vanilla_bans()
 	return bans
 end
 
---- Centralized allowlist check for sandbox jokers
---- @param joker_key string The key of the joker to check (e.g., "j_mp_mail_sandbox")
---- @return boolean true if the joker is allowed in the sandbox ruleset and in a multiplayer lobby
-function PVP.SANDBOX.is_joker_allowed(joker_key)
-	if not PVP.is_layer_active(PVP.LayerKey.SANDBOX) then return false end
+-- Workshop groups use the same mapping for replacement bans and pool
+-- eligibility. Idol selection stays exclusive to the full Sandbox ruleset.
+local function group_layer(mapping)
+	if mapping.vanilla == "j_idol" then return nil end
+	if mapping.group == "extra_credit" then return "sandbox_extra_credit" end
+	return mapping.active and "sandbox_rotation" or "sandbox_retired"
+end
 
+for _, key in ipairs({ "sandbox_rotation", "sandbox_retired", "sandbox_extra_credit" }) do
+	local bans = {}
 	for _, mapping in ipairs(PVP.SANDBOX.joker_mappings) do
-		if mapping.active and mapping.sandbox == joker_key then return true end
+		if group_layer(mapping) == key and mapping.vanilla then bans[#bans + 1] = mapping.vanilla end
 	end
+	MPAPI.Layer(key, { banned_silent = bans })
+end
 
+function PVP.SANDBOX.extra_credit_active()
+	local ec = SMODS.Mods["extracredit"]
+	return not (ec and ec.can_load) and PVP.is_any_layer_active({ PVP.LayerKey.SANDBOX, "sandbox_extra_credit" })
+end
+
+function PVP.SANDBOX.is_joker_allowed(joker_key)
+	for _, mapping in ipairs(PVP.SANDBOX.joker_mappings) do
+		if mapping.sandbox == joker_key then
+			if mapping.group == "extra_credit" then return PVP.SANDBOX.extra_credit_active() end
+			return (mapping.active and PVP.is_layer_active(PVP.LayerKey.SANDBOX))
+				or PVP.is_layer_active(group_layer(mapping))
+		end
+	end
 	return false
 end
 

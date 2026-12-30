@@ -1,9 +1,7 @@
--- Score Instability: after scoring, chips and mult are dragged toward each other.
+-- Score Instability: after scoring, chips and mult are pushed further apart.
 MPAPI.Layer("score_instability", {
 	calculate = function(self, context)
-		if context.apply_bans then
-			G.GAME.modifiers.mp_score_instability = true
-		end
+		if context.apply_bans then G.GAME.modifiers.mp_score_instability = true end
 	end,
 })
 
@@ -67,7 +65,9 @@ function Back:trigger_effect(args)
 			end,
 		}))
 		delay(0.6)
-		return args.chips, args.mult
+		-- Let the deck and other scoring layers (Glass Cannon) finish too.
+		local chips, mult = bte_ref(self, args)
+		return chips or args.chips, mult or args.mult
 	end
 	return bte_ref(self, args)
 end

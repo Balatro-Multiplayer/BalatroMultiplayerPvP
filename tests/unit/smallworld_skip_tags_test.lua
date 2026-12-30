@@ -4,6 +4,7 @@ local active, legacy, ordered, replacement
 local rolls, hand_rolls
 MPAPI = { Layer = function() end }
 PVP = {
+	on_run_start = function(_, setup) return setup end,
 	is_layer_active = function() return active end,
 	should_use_the_order = function() return ordered end,
 	sorted_hand_list = function() return { "Pair", "Flush" } end,

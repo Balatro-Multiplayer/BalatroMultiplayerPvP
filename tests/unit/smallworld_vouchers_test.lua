@@ -1,7 +1,10 @@
 -- Run from the repo root: luajit tests/unit/smallworld_vouchers_test.lua
 local active, opening, pool, rolls
 MPAPI = { Layer = function() end }
-PVP = { is_layer_active = function(key) return active and key == "smallworld" end }
+PVP = {
+	on_run_start = function(_, setup) return setup end,
+	is_layer_active = function(key) return active and key == "smallworld" end,
+}
 Back, Card, Tag = {}, {}, {}
 G = {}
 Game = {
