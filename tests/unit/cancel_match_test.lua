@@ -11,7 +11,7 @@ local function check(name, got, want)
 end
 
 local lobby, chat, queued, dispatched, refusal
-local supported, closed = true, false
+local supported, left = true, nil
 PVP = {
 	GAME = {},
 	end_pending_death = function() end,
@@ -36,7 +36,7 @@ dofile("ui/cancel_match.lua")
 local function reset()
 	lobby = {
 		can_vote_cancel = function() return supported end,
-		is_cancel_closed = function() return closed end,
+		get_late_cancels_left = function() return left end,
 		get_players = function() return { { id = "a", displayName = "Ann" } } end,
 		vote_cancel = function(_, cb) cb(refusal) end,
 	}
@@ -50,17 +50,19 @@ check("open", PVP.Cancel.button_state(lobby, false), B.OPEN)
 check("hidden in practice", PVP.Cancel.button_state(lobby, true), B.HIDDEN)
 check("hidden without a lobby", PVP.Cancel.button_state(nil, false), B.HIDDEN)
 check("hidden on an old MPAPI", PVP.Cancel.button_state({}, false), B.HIDDEN)
-closed = true
-check("locked after the cutoff", PVP.Cancel.button_state(lobby, false), B.LOCKED)
+left = 1
+check("open with a late cancel left", PVP.Cancel.button_state(lobby, false), B.OPEN)
+left = 0
+check("locked with none left", PVP.Cancel.button_state(lobby, false), B.LOCKED)
 supported = false
 check("hidden on an old server", PVP.Cancel.button_state(lobby, false), B.HIDDEN)
-supported, closed = true, false
+supported, left = true, nil
 
 G.FUNCS.mp_pvp_cancel_vote()
 check("an accepted vote says nothing itself", #chat, 0)
-refusal = { message = "cancel_closed" }
+refusal = { message = "no_late_cancels" }
 G.FUNCS.mp_pvp_cancel_vote()
-check("a late vote says why", chat[1], "k_pvp_cancel_too_late")
+check("a refused vote says why", chat[1], "k_pvp_cancel_none_left")
 check("a repeated vote", PVP.Cancel.error_key({ message = "already_voted" }), "k_pvp_cancel_voted")
 check("any other refusal", PVP.Cancel.error_key({ message = "contested" }), "k_pvp_cancel_failed")
 
