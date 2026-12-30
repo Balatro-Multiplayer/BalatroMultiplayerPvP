@@ -1,8 +1,6 @@
 SMODS.Challenge({
 	key = "divination",
-	jokers = {
-		{ id = "j_vagabond", eternal = true },
-	},
+	jokers = MPAPI.Layers.divination.jokers,
 	unlocked = function(self)
 		return true
 	end,

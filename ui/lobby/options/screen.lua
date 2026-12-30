@@ -13,7 +13,7 @@ local TILES_PER_ROW = 3
 function O.visible_settings(cat, config)
 	local list = {}
 	for _, setting in ipairs(PVP.LOBBY_SETTINGS) do
-		if setting.cat == cat and PVP.lobby_setting_visible(setting, config) then
+		if O.in_category(setting, cat) and PVP.lobby_setting_visible(setting, config) then
 			list[#list + 1] = setting
 		end
 	end
@@ -158,13 +158,14 @@ end
 
 local function build_screen()
 	local ctx = O.context()
+	local workshop = category(O.state.cat).layout == "wall"
 	return create_UIBox_generic_options({
 		contents = {
 			{ n = G.UIT.C, config = { align = "cm" }, nodes = {
 				header(ctx),
-				{ n = G.UIT.R, config = { align = "tm", padding = 0.1 }, nodes = { rail(ctx), list(ctx), pane() } },
+				{ n = G.UIT.R, config = { align = "tm", padding = 0.1 }, nodes = workshop and O.wall(ctx) or { rail(ctx), list(ctx), pane() } },
 				{ n = G.UIT.R, config = { align = "cm", padding = 0.05 }, nodes = {
-					text(localize("k_pvp_opt_footer"), 0.3, G.C.UI.TEXT_INACTIVE, { shadow = false }),
+					text(localize(workshop and "k_pvp_workshop_footer" or "k_pvp_opt_footer"), 0.3, G.C.UI.TEXT_INACTIVE, { shadow = false }),
 				} },
 			} },
 		},
@@ -175,7 +176,10 @@ function O.open()
 	O.picker_field = nil
 	O.state.spotlight = nil
 	O.ensure_focus()
-	O.pane = MPAPI.ui_element(O.build_pane)
+	O.pane = MPAPI.ui_element(function()
+		if O.state.cat == "workshop" then return O.wall_description() end
+		return O.build_pane()
+	end)
 	O.screen = MPAPI.ui_element(build_screen)
 	O.screen:as_overlay()
 end

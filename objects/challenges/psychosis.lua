@@ -1,8 +1,6 @@
 SMODS.Challenge({
 	key = "psychosis",
-	jokers = {
-		{ id = "j_madness", eternal = true },
-	},
+	jokers = MPAPI.Layers.psychosis.jokers,
 	unlocked = function(self)
 		return true
 	end,

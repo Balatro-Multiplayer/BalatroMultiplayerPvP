@@ -44,6 +44,8 @@ dofile("pvp_api/setup.lua")
 dofile("pvp_api/lobby_bridge.lua")
 dofile("ui/lobby/options/_widgets.lua")
 dofile("ui/lobby/options/actions.lua")
+dofile("ui/lobby/options/screen.lua")
+dofile("ui/lobby/options/workshop.lua")
 PVP.lobby_opts.refresh = noop
 local F, R = G.FUNCS, PVP.RulesetKey
 local function fresh()
@@ -221,4 +223,60 @@ assert(opened)
 PVP.LOBBY.config.deck_mode = PVP.DeckMode.DRAFT
 PVP.lobby.build_controls()
 assert(table.concat(button.label, "/") == "Deck/Draft" and not button.enabled())
+
+-- Pick in reverse order, then join as a guest with no local history.
+fresh()
+set("starting_lives", 6)
+O.state.cat, O.pane = "workshop", { node = {} }
+local function wall()
+	O.ensure_focus()
+	local cells = {}
+	local function collect(nodes)
+		for _, node in ipairs(nodes or {}) do
+			local cfg = node.config or {}
+			if cfg.id and cfg.id:find("^mp_pvp_wall_") then cells[cfg.ref_table.key] = node end
+			collect(node.nodes)
+		end
+	end
+	collect(O.wall(O.context()))
+	return cells
+end
+local cells = wall()
+assert(cells.all_must_go.config.button == "mp_pvp_opt_tile" and not cells.smallerworld)
+F.mp_pvp_opt_tile(cells.all_must_go)
+F.mp_pvp_opt_tile(cells.dice_patch)
+F.mp_pvp_opt_tile(cells.bingbong)
+F.mp_pvp_opt_tile(cells.bigger_shop)
+assert(O.wall_description().nodes[2].nodes[1].config.text == dictionary.k_pvp_set_bigger_shop_desc)
+local picks = "bigger_shop,bingbong,dice_patch,all_must_go"
+PVP.mirror_lobby_metadata(lobby)
+assert(MPAPI.modifiers_serialize() == picks)
+fresh()
+lobby.is_host = false
+PVP.mirror_lobby_metadata(lobby)
+assert(MPAPI.modifiers_serialize() == picks and not wall().all_must_go.config.button)
+assert(PVP.LOBBY.config.bingbong and O.in_category(PVP.lobby_setting("bingbong"), "mutators"))
+before = sends
+F.mp_pvp_opt_tile(cells.all_must_go)
+F.mp_pvp_opt_clear_workshop()
+assert(sends == before and PVP.LOBBY.config.all_must_go)
+
+-- Inherited effects are locked, never duplicated. A promoted guest can
+-- reset just the Workshop without losing the host's other settings.
+lobby.is_host = true
+MPAPI.Layer("smallworld", {})
+dofile("rulesets/smallworld.lua")
+switch(2)
+PVP.mirror_lobby_metadata(lobby)
+assert(PVP.LOBBY.config.smallworld and not wall().smallworld.config.button and wall().smallerworld)
+assert(MPAPI.modifiers_serialize() == picks)
+F.mp_pvp_opt_clear_workshop()
+PVP.mirror_lobby_metadata(lobby)
+assert(metadata.starting_lives == 6 and metadata.smallworld and MPAPI.modifiers_serialize() == "")
+metadata = { kind = "practice", ruleset = R.EXPANDED, modifier_layers = picks }
+PVP.mirror_lobby_metadata(lobby)
+assert(MPAPI.modifiers_serialize() == picks, "recorded chain overrides practice defaults")
+metadata = { kind = "ranked", ruleset = R.EXPANDED }
+PVP.mirror_lobby_metadata(lobby)
+assert(MPAPI.modifiers_serialize() == "", "no Workshop modifiers in matchmaking")
 print("Lobby settings flow passed")

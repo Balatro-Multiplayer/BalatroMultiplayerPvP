@@ -1,7 +1,5 @@
 MPAPI.Layer("bigger_shop", {
-	calculate = function(self, context)
-		if context.apply_bans then
-			change_shop_size(1)
-		end
-	end,
+	calculate = PVP.on_run_start("bigger_shop", function()
+		change_shop_size(1)
+	end),
 })

@@ -144,6 +144,7 @@ function H.start_run(ruleset, kind)
 			get_metadata = function()
 				return meta
 			end,
+			get_gamemode_instance = function() end,
 		}
 	end
 end

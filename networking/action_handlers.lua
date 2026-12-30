@@ -397,6 +397,7 @@ local function action_start_game(p)
 			sleeve = PVP.LOBBY.config.sleeve,
 			challenge = PVP.LOBBY.config.challenge,
 			modifier_layers = PVP.LOBBY.config.modifier_layers,
+			smallerworld = PVP.LOBBY.config.smallerworld,
 			the_order_enabled = PVP.should_use_the_order(),
 			different_seeds = PVP.LOBBY.config.different_seeds,
 			mod_version = PVP and PVP.version,

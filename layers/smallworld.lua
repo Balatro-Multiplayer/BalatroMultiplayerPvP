@@ -1,8 +1,5 @@
 MPAPI.Layer("smallworld", {
-	calculate = function(self, context)
-		if not context.apply_bans then
-			return
-		end
+	calculate = PVP.on_run_start("smallworld", function()
 		-- Smallerworld culls the survivors of the first pass a second time.
 		local requires = {}
 		for pass = 1, PVP.smallerworld() and 2 or 1 do
@@ -52,7 +49,7 @@ MPAPI.Layer("smallworld", {
 			if G.GAME.banned_keys[G.P_CENTERS[v].requires[1]] then G.GAME.banned_keys[v] = true end
 		end
 		if G.GAME.banned_keys["j_gros_michel"] then G.GAME.banned_keys["j_cavendish"] = true end
-	end,
+	end),
 })
 
 local start_run_ref = Game.start_run
@@ -142,9 +139,21 @@ function PVP.apply_fake_back_vouchers(back)
 	end
 end
 
+-- Small World rerolls banned deck grants. An explicitly selected starting
+-- inventory still grants its named cards, even when excluded from the pool.
+local function starting_joker(key)
+	for _, name in ipairs(MPAPI.active_layer_chain()) do
+		local layer = MPAPI.Layers[name]
+		for _, spec in ipairs(layer and layer.jokers or {}) do
+			if spec.id == key then return true end
+		end
+	end
+	return false
+end
+
 local add_joker_ref = add_joker
 function add_joker(joker, edition, silent, eternal)
-	if PVP.is_layer_active("smallworld") and G.GAME.banned_keys[joker] then
+	if PVP.is_layer_active("smallworld") and G.GAME.banned_keys[joker] and not starting_joker(joker) then
 		local _pool = nil
 		local _pool_key = nil
 		local rarities = { [1] = 0, [2] = 0.9, [3] = 1, [4] = 1 }
@@ -156,6 +165,16 @@ function add_joker(joker, edition, silent, eternal)
 			)
 		else
 			_pool, _pool_key = get_current_pool(G.P_CENTERS[joker].set, nil)
+		end
+		-- Eeeee can freeze The Order's repeated roll on an unavailable
+		-- entry forever. Roll once among eligible replacements instead.
+		if G.GAME.modifiers.mp_eeeee then
+			local eligible = {}
+			for _, key in ipairs(_pool) do
+				if key ~= "UNAVAILABLE" then eligible[#eligible + 1] = key end
+			end
+			if #eligible == 0 then return add_joker_ref(joker, edition, silent, eternal) end
+			_pool = eligible
 		end
 		local it = 1
 		local center = "UNAVAILABLE"
@@ -185,5 +204,5 @@ end
 
 -- The private lobby option that applies Small World's bans twice.
 function PVP.smallerworld()
-	return PVP.LOBBY.code and PVP.LOBBY.config and PVP.LOBBY.config.smallerworld
+	return PVP.LOBBY.config.smallerworld == true
 end
