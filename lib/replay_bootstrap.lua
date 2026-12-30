@@ -1,6 +1,15 @@
 -- Pure helpers for starting a Replay. No game globals are touched at call time,
 -- so luajit stub tests can load this file with a bare `PVP` table.
 
+function PVP.read_replay_options(args, bootstrap)
+	local options = args.options or {}
+	bootstrap.sleeve = options.sleeve
+	bootstrap.challenge = options.challenge
+	bootstrap.the_order_enabled = options.the_order_enabled
+	bootstrap.modifier_layers = options.modifier_layers
+	bootstrap.smallerworld = options.smallerworld
+end
+
 -- Finds this player's own bootstrap data in a built timeline: the first
 -- match_manifest (schema_version), the first lobby_info (gamemode, ruleset,
 -- sleeve, challenge) and the LAST run_info (seed, deck, stake). A reseeded match
@@ -18,10 +27,7 @@ function PVP.replay_bootstrap(timeline, player_id)
 				found_lobby = true
 				bootstrap.gamemode = entry.args.gamemode
 				bootstrap.ruleset = entry.args.ruleset
-				local options = entry.args.options or {}
-				bootstrap.sleeve = options.sleeve
-				bootstrap.challenge = options.challenge
-				bootstrap.the_order_enabled = options.the_order_enabled
+				PVP.read_replay_options(entry.args, bootstrap)
 			elseif entry.opcode == MPAPI.OPCODE.RUN_INFO then
 				found_run = true
 				bootstrap.seed = entry.args.seed

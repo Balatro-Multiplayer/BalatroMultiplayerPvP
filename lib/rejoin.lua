@@ -12,13 +12,6 @@
 -- PvP sets a catch-up limit: the server forfeits a seat that is still catching up after 3 min
 -- (nakama lobby/catch_up.ts, keyed by this mod's id).
 
-local function read_lobby_info(args, bootstrap)
-	local options = args.options or {}
-	bootstrap.sleeve = options.sleeve
-	bootstrap.challenge = options.challenge
-	bootstrap.the_order_enabled = options.the_order_enabled
-end
-
 local function read_run_info(args, bootstrap)
 	bootstrap.deck = args.deck
 end
@@ -43,7 +36,9 @@ MPAPI.playback.register_rejoin_hooks(PVP.id, {
 	-- PVP._start_playback starts its run through Game:start_run, so a staged Run save is what
 	-- the catch-up run starts from; the match state comes back through lib/run_save.lua.
 	supports_run_save = true,
-	read_lobby_info = read_lobby_info,
+	read_lobby_info = function(args, bootstrap)
+		PVP.read_replay_options(args, bootstrap)
+	end,
 	read_run_info = read_run_info,
 	start_run = function(bootstrap, on_ready)
 		PVP._start_playback(bootstrap, on_ready)

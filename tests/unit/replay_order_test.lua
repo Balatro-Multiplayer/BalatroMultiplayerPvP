@@ -63,7 +63,7 @@ local function recording(enabled)
 			args = {
 				ruleset = "ruleset_mp_vanilla",
 				gamemode = "gamemode_mp_attrition",
-				options = { the_order_enabled = enabled },
+				options = { the_order_enabled = enabled, modifier_layers = "bigger_shop,all_must_go" },
 			},
 		},
 		{
@@ -81,6 +81,8 @@ for _, enabled in ipairs({ false, true }) do
 	local rejoin = {}
 	rejoin_hooks.read_lobby_info(timeline[1].args, rejoin)
 	check("rejoin preserves " .. tostring(enabled), rejoin.the_order_enabled, enabled)
+	check("replay preserves Workshop order", bootstrap.modifier_layers, "bigger_shop,all_must_go")
+	check("rejoin preserves Workshop order", rejoin.modifier_layers, bootstrap.modifier_layers)
 	PVP.apply_replay_loadout(PVP.LOBBY, bootstrap)
 	practice = true
 	check("playback gate honors " .. tostring(enabled), order_gate(), enabled)
