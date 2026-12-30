@@ -183,10 +183,11 @@ end
 -- ui/lose_screen.lua) call the exact same shared body.
 function PVP.UI.end_game_body(has_won)
 	local side_rows = { PVP.UI.create_UIBox_round_scores_row_nemesis() }
-	if PVP.GAME.contested then
+	if PVP.GAME.contested or PVP.GAME.cancelled then
+		local text_1 = PVP.GAME.cancelled and "k_pvp_cancelled_text_1" or "k_pvp_contested_text_1"
 		side_rows = {
 			PVP.UI.UTILS.create_row({ align = "cm", padding = 0.05 }, {
-				PVP.UI.UTILS.create_text_node(localize("k_pvp_contested_text_1"), { scale = 0.5, colour = G.C.UI.TEXT_LIGHT }),
+				PVP.UI.UTILS.create_text_node(localize(text_1), { scale = 0.5, colour = G.C.UI.TEXT_LIGHT }),
 			}),
 			PVP.UI.UTILS.create_row({ align = "cm", padding = 0.05 }, {
 				PVP.UI.UTILS.create_text_node(localize("k_pvp_contested_text_2"), { scale = 0.45, colour = G.C.UI.TEXT_LIGHT }),
@@ -237,6 +238,7 @@ function PVP.UI.create_UIBox_mp_game_end(has_won)
 		won = has_won,
 		draw = PVP.GAME.draw,
 		title_key = PVP.GAME.contested and "k_pvp_contested_title"
+			or PVP.GAME.cancelled and "k_pvp_cancelled_title"
 			or PVP.GAME.pending_death_screen and "k_pvp_pending_death_title"
 			or nil,
 		id = has_won and "you_win_UI" or nil,

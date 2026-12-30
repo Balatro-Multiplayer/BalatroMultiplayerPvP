@@ -101,6 +101,19 @@ PVP.create_run_options = function()
 		}))
 	end
 
+	-- Cancel vote: ends the match with no result, where a draw is a rated one.
+	local cancel = PVP.Cancel.button_state(lobby, PVP.is_practice_mode())
+	if cancel ~= PVP.Cancel.Button.HIDDEN then
+		add_row(MPAPI.disableable_button({
+			button = "mp_pvp_cancel_vote",
+			label = { localize("k_pvp_cancel_vote") },
+			disabled_text = { localize("k_pvp_cancel_closed_1"), localize("k_pvp_cancel_closed_2") },
+			colour = G.C.BLUE,
+			minw = 5,
+			enabled = cancel == PVP.Cancel.Button.OPEN,
+		}).node)
+	end
+
 	add_row(UIBox_button({ button = "mp_pvp_forfeit", label = { "Forfeit" }, minw = 5, colour = G.C.RED }))
 
 	-- §17.9: Collection/Mods, shared with SPDRN's identical overlay (both mods

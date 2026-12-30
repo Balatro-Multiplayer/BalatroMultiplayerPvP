@@ -12,6 +12,7 @@ local STATUS_LABELS = {
 	partial = 'Finished',
 	disputed = 'Disputed',
 	abandoned = 'Abandoned',
+	cancelled = 'Cancelled',
 	restarted = 'Restarted',
 }
 

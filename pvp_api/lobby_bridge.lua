@@ -777,6 +777,13 @@ PVP.setup_lobby_mirror = function(lobby)
 		end
 	end)
 
+	-- Missing on an MPAPI from before the cancel vote.
+	if MPAPI.LobbyEvent.CANCEL_VOTE then
+		lobby:on(MPAPI.LobbyEvent.CANCEL_VOTE, function(vote)
+			PVP.note_cancel_vote(vote)
+		end)
+	end
+
 	lobby:on(MPAPI.LobbyEvent.GAME_ENDED, function(ended)
 		PVP.SETUP.game = nil
 		PVP.match_log("debug", "[pvp] game ended: " .. tostring(ended.status))
@@ -788,6 +795,9 @@ PVP.setup_lobby_mirror = function(lobby)
 			and PVP.Contest.scope(PVP._match_players and #PVP._match_players, nil, nil) == PVP.Contest.Scope.EVERYONE
 		then
 			PVP.show_contested_screen()
+		end
+		if ended.status == PVP.Cancel.RUN_STATUS then
+			PVP.show_cancelled_screen()
 		end
 		if PVP.reset_ready_state then
 			PVP.reset_ready_state()
