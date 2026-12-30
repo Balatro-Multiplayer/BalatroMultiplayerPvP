@@ -143,6 +143,9 @@ local function list(ctx)
 		for _, setting in ipairs(settings) do
 			rows[#rows + 1] = O.setting_row(setting, ctx)
 		end
+		if cat.key == "decks" then
+			rows[#rows + 1] = O.cocktail_picker(ctx)
+		end
 	end
 	return { n = G.UIT.C, config = { align = "tm", minw = 9.2, minh = 6.4, r = 0.1, padding = 0.1, colour = G.C.BLACK }, nodes = rows }
 end
@@ -170,6 +173,7 @@ end
 
 function O.open()
 	O.picker_field = nil
+	O.state.spotlight = nil
 	O.ensure_focus()
 	O.pane = MPAPI.ui_element(O.build_pane)
 	O.screen = MPAPI.ui_element(build_screen)

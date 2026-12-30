@@ -157,6 +157,63 @@ PVP.DeckMode = { SELECT = "select", DRAFT = "draft" }
 -- every key the lobby settings schema writes (lib/lobby_settings.lua).
 PVP.PRIVATE_OPTION_KEYS = PVP.lobby_settings_config_keys()
 
+function PVP.can_select_shared_deck(meta)
+	-- Check local choices too: a newer Lobby Options write can still be in flight.
+	local function allowed(config)
+		return config.deck_mode == PVP.DeckMode.SELECT and not config.different_decks
+			and not MPAPI.resolve_ruleset_field(config.ruleset, "required_back")
+	end
+	return allowed(meta) and allowed(PVP.LOBBY.config)
+end
+
+-- Only an explicit edit changes the policy. A normal private roll also leaves a
+-- cocktail_recipe in metadata, but that is the last result, not a pin. Other
+-- private settings patches omit both keys; the server shallow-merges them.
+local function publish_private_cocktail(mix)
+	local lobby = MPAPI.get_current_lobby()
+	local meta = lobby and lobby:get_metadata()
+	if not (lobby and lobby.is_host and lobby.mod_id == PVP.id and lobby.code and MPAPI.has_server_referee(lobby)) then
+		return false, "Only the host of a connected PvP lobby can change its Cocktail."
+	end
+	-- Party uses the private client kind too; require the server type and
+	-- the host-authored lobby kind to agree before writing.
+	if PVP._pvp_kind ~= PVP.LobbyAccess.PRIVATE or not meta or meta.kind ~= PVP.LobbyAccess.PRIVATE
+		or lobby.type ~= MPAPI.LobbyType.PRIVATE or lobby.group_queue or lobby:is_game_started() or lobby._pvp_start_pending then
+		return false, "Only the host of an idle private PvP lobby can change its Cocktail."
+	end
+	if lobby._pvp_cocktail_change then return false, "Waiting for the previous Cocktail change." end
+
+	local current = meta.private_cocktail
+	local revision = (current and current.revision or 0) + 1
+	local patch = { private_cocktail = { fixed = mix ~= nil, revision = revision }, cocktail_recipe = mix or false }
+	if mix then
+		if not PVP.can_select_shared_deck(meta) then
+			return false, "Select a shared deck without a ruleset-required back first."
+		end
+		patch.deck = G.P_CENTERS.b_mp_cocktail.name
+		PVP.LOBBY.config.back = patch.deck
+	elseif not (current and current.fixed) then
+		return true
+	end
+
+	-- The server owns Ready but doesn't reset it on metadata edits. Don't
+	-- accept an old Ready while this patch and the guests' Unready cross.
+	lobby._pvp_cocktail_change = { revision = revision }
+	PVP.reset_ready_state()
+	lobby:set_metadata(patch)
+	return true
+end
+
+function PVP.set_private_cocktail(recipe)
+	local mix, err = PVP.validate_cocktail_recipe(recipe, true)
+	if not mix then return false, err end
+	return publish_private_cocktail(mix)
+end
+
+function PVP.clear_private_cocktail()
+	return publish_private_cocktail(nil)
+end
+
 function PVP.pvp_create_private_lobby(gamemode_key)
 	gamemode_key = gamemode_key or PVP.GamemodeKey.PVP_NEMESIS
 	-- Reject an unregistered gamemode key up front instead of silently
@@ -251,7 +308,8 @@ function PVP.pvp_start_match()
 		return
 	end
 	if PVP._pvp_kind == PVP.LobbyAccess.PRIVATE and not PVP.can_start_private_game(lobby) then return end
-	local queue_mode = (lobby:get_metadata() or {}).queue_mode or PVP._pvp_gamemode or PVP.GamemodeKey.PVP_NEMESIS
+	local meta = lobby:get_metadata() or {}
+	local queue_mode = meta.queue_mode or PVP._pvp_gamemode or PVP.GamemodeKey.PVP_NEMESIS
 	local ruleset = PVP.LOBBY.config.ruleset
 	local compatible, reason = PVP.private_format_compatible(lobby, queue_mode, ruleset)
 	if not compatible then
@@ -286,14 +344,31 @@ function PVP.pvp_start_match()
 		PVP.UI.UTILS.overlay_message(PVP.VersionGate.message(mismatches[1]))
 		return
 	end
+	local private = PVP._pvp_kind == PVP.LobbyAccess.PRIVATE
+	local fixed = private and meta.private_cocktail and meta.private_cocktail.fixed
+	if private and lobby._pvp_cocktail_change then
+		PVP.UI.UTILS.overlay_message("Waiting for players to receive the Cocktail change.")
+		return
+	end
+	if fixed then
+		local mix, err = PVP.validate_cocktail_recipe(meta.cocktail_recipe, true)
+		if not mix then
+			PVP.UI.UTILS.overlay_message(err)
+			return
+		end
+		if not PVP.can_select_shared_deck(meta)
+			or meta.deck ~= G.P_CENTERS.b_mp_cocktail.name or PVP.LOBBY.config.back ~= meta.deck then
+			PVP.UI.UTILS.overlay_message("Select the shared Cocktail deck or clear the fixed Cocktail first.")
+			return
+		end
+	end
 	local gm_def = MPAPI.GameModes[queue_mode]
 	if gm_def and gm_def.new_instance then
 		lobby:set_gamemode_instance(gm_def:new_instance())
 	end
-	-- A private lobby plays the host's Cocktail, rolled fresh each game. It goes out
-	-- before the start so every player has it when the deck applies; false clears
-	-- the last game's recipe when the host's settings pick no decks.
-	if PVP._pvp_kind == PVP.LobbyAccess.PRIVATE then
+	-- A fixed mix is already published. Otherwise roll the host's preferences
+	-- fresh each game; false clears the last roll if the host picks no decks.
+	if private and not fixed then
 		lobby:set_metadata({ cocktail_recipe = PVP.roll_cocktail_recipe() or false })
 	end
 	-- A Ranked or Casual lobby set to a random Cocktail rolls a new one for each
@@ -305,10 +380,12 @@ function PVP.pvp_start_match()
 	if MPAPI.has_server_referee(lobby) then
 		-- The server checks who's ready and picks the seed; everyone starts off
 		-- GAME_STARTED (pvp_api/lobby_bridge.lua), where referee_reset runs host-side.
+		if private then lobby._pvp_start_pending = true end
 		lobby:start_game({
 			stake = tonumber(PVP.LOBBY.deck.stake or PVP.LOBBY.config.stake or 1),
 			options = { queue_mode = queue_mode },
 		}, function(err)
+			lobby._pvp_start_pending = nil
 			if err and PVP.VersionGate.is_server_refusal(err) then
 				PVP.UI.UTILS.overlay_message(PVP.VersionGate.refused_message())
 			elseif err then
