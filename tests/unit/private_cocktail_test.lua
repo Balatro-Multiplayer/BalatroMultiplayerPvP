@@ -46,7 +46,8 @@ local function client(id, preference, snapshot)
 	local env = setmetatable({
 		PVP = p, G = { P_CENTERS = centers, FUNCS = {}, STAGE = 1, STAGES = { RUN = 2 }, E_MANAGER = { add_event = noop } },
 		MPAPI = {
-			Party = { KIND = "party" }, LobbyType = { PRIVATE = "private" },
+			Party = { KIND = "party", is_party_lobby = function() return false end },
+			LobbyType = { PRIVATE = "private" }, Rulesets = {},
 			GameModes = {}, get_current_lobby = function() return lobby end,
 			LobbyEvent = setmetatable({}, { __index = function(_, k) return k end }),
 			has_server_referee = function() return true end,
@@ -83,7 +84,7 @@ local function client(id, preference, snapshot)
 	env.MPAPI.ui_element = function(build)
 		return { as_overlay = function() lobby.render = build end }
 	end
-	p.lobby_mode_parts = function() return {} end
+	p.lobby.current_mode_parts = function() return {} end
 	p.RulesetKey = { ALMANAC = "ruleset_mp_almanac" }
 	lobby.funcs = env.G.FUNCS
 	function lobby:options()

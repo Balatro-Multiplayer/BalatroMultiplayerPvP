@@ -95,7 +95,7 @@ return function(engine, SHOOT)
 		end,
 	}
 	MPAPI = {
-		Party = { KIND = "party" },
+		Party = { KIND = "party", is_party_lobby = function() return false end },
 		LobbyType = { PRIVATE = "private" },
 		LobbyFlow = {},
 		Rulesets = {},
@@ -122,7 +122,7 @@ return function(engine, SHOOT)
 		_pvp_kind = "private",
 		_pvp_gamemode = "pvp_nemesis",
 		LOBBY = { config = {}, deck = {}, setting_choices = {} },
-		lobby = {},
+		lobby = { current_mode_parts = function() return {} end },
 		UTILS = {
 			skip_increment_mode = function()
 				return "unmatched"
@@ -154,6 +154,7 @@ return function(engine, SHOOT)
 		"ui/lobby/options/actions",
 		"ui/lobby/options/cocktail",
 		"ui/lobby/options/screen",
+		"ui/lobby/options/workshop",
 	}) do
 		dofile(M .. f .. ".lua")
 	end
@@ -162,14 +163,16 @@ return function(engine, SHOOT)
 	PVP.resolve_current_lobby_settings()
 	local O = PVP.lobby_opts
 	O.build_pane_ref = O.build_pane
-	local function options(name)
-		O.state.cat = "decks"
+	local function options(name, category)
+		O.state.cat = category or "decks"
 		O.state.focus = "deck_mode"
 		O.open()
 		local b = SHOWN
-		O.pane = { node = { n = G.UIT.C, config = { align = "tl" }, nodes = O.build_pane().nodes } }
+		local pane = category == "workshop" and O.wall_description() or O.build_pane()
+		O.pane = { node = { n = G.UIT.C, config = { align = "tl" }, nodes = pane.nodes } }
 		SHOOT(name, b())
 	end
+	options("workshop", "workshop")
 	options("1_select")
 	PVP.set_private_cocktail({ name = "Twelve's Cocktail", decks = { "b_zodiac", "b_painted", "b_mp_gradient" } })
 	options("2_spotlight")

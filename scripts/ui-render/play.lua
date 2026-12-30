@@ -18,9 +18,13 @@ return function(engine, shoot)
 			return true
 		end,
 		set_logo_offset = function() end,
+		matchmaking = { group = { MIN_SIZE = 2, MAX_SIZE = 8 } },
+		list_lobbies = function() end,
+		join_listed_lobby = function() end,
 	}
 	PVP = {
 		UI = {},
+		MODE_COLOUR = { party = "EFC03C" },
 		GamemodeKey = { PVP_NEMESIS = "pvp_nemesis" },
 		LobbyAccess = { PRIVATE = "private" },
 		_is_searching = function()
@@ -45,6 +49,7 @@ return function(engine, shoot)
 	end
 	local menu = shoot("play-menu", PVP.build_pre_lobby_ui())
 	assert(menu:get_UIE_by_ID("mp_pvp_play_with_friends"), "Missing Friends button")
+	assert(menu:get_UIE_by_ID("mp_pvp_public_lobbies"), "Missing Public Lobbies button")
 	G.FUNCS.mp_pvp_play_with_friends()
 	local friends = shoot("play-with-friends", assert(overlay))
 	assert(friends:get_UIE_by_ID("mp_pvp_lobby_code_input"), "Missing lobby code input")
