@@ -1,9 +1,6 @@
 SMODS.Challenge({
 	key = "twin_towers",
-	jokers = {
-		{ id = "j_obelisk", eternal = true },
-		{ id = "j_obelisk", eternal = true },
-	},
+	jokers = MPAPI.Layers.twin_towers.jokers,
 	unlocked = function(self)
 		return true
 	end,

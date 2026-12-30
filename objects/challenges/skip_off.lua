@@ -1,9 +1,6 @@
 SMODS.Challenge({
 	key = "skip_off",
-	jokers = {
-		{ id = "j_mp_skip_off", eternal = true },
-		{ id = "j_throwback", eternal = true },
-	},
+	jokers = MPAPI.Layers.skip_off.jokers,
 	unlocked = function(self)
 		return true
 	end,
