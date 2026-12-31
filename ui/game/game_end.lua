@@ -208,6 +208,14 @@ function PVP.UI.end_game_body(has_won)
 			})
 		end
 	end
+	if PVP.ENV and PVP.ENV.workshop_playtest == true then
+		side_rows[#side_rows + 1] = PVP.UI.UTILS.create_row({ align = "cm" }, {
+			PVP.UI.UTILS.create_text_node("CLOSED PLAYTEST / 01", { scale = 0.3, colour = G.C.GOLD }),
+		})
+		side_rows[#side_rows + 1] = PVP.UI.UTILS.create_row({ align = "cm" }, {
+			PVP.UI.UTILS.create_text_node("Results may vary between clients.", { scale = 0.25, colour = G.C.WHITE }),
+		})
+	end
 	return MPAPI.end_screen_body({
 		player_panel = PVP.UI.build_end_game_extras(),
 		side_rows = side_rows,
