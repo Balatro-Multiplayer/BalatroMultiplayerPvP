@@ -1,17 +1,18 @@
 -- Ordered as announced, newest first. Dates describe the original Spotlight,
 -- not availability. Bean's was built into the client; its start date is unknown.
 -- Where only the creator is known, use the credit as the label, not a guessed title.
+-- Straight apostrophes: the game's font has no curly one and draws nothing for it.
 --
 -- The picker takes a snapshot from this function. Neither the lobby nor game
 -- start looks up an entry: a catalogue change must not change a selected mix.
 function PVP.spotlight_cocktails()
 	return {
 		{
-			creator = "Twelve", name = "Twelve’s Cocktail", date = "2026-12-11 14:00 UTC", format = "Expanded",
+			creator = "Twelve", name = "Twelve's Cocktail", date = "2026-12-11 14:00 UTC", format = "Expanded",
 			decks = { "b_zodiac", "b_painted", "b_mp_gradient" },
 		},
 		{
-			creator = "Bacon", name = "Bacon’s Cocktail", date = "2026-11-27 03:47 UTC", format = "Expanded",
+			creator = "Bacon", name = "Bacon's Cocktail", date = "2026-11-27 03:47 UTC", format = "Expanded",
 			decks = { "b_yellow", "b_anaglyph", "b_plasma" },
 		},
 		{

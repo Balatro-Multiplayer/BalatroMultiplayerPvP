@@ -349,15 +349,28 @@ function Card:click() -- i'd rather deal with the cardarea but this is fine i su
 							align = "cl",
 						},
 						nodes = {
-							create_toggle({
-								id = "show_cocktail_decks",
-								label = "Show active decks during run",
-								ref_table = PVP,
-								ref_value = "show_cocktail_decks",
-								callback = function(bool)
-									PVP.cocktail_cfg_edit(bool, "show")
-								end,
-							}),
+							{ n = G.UIT.C, config = { align = "cl", minw = 7 }, nodes = {
+								create_toggle({
+									id = "show_cocktail_decks",
+									label = "Show active decks during run",
+									ref_table = PVP,
+									ref_value = "show_cocktail_decks",
+									callback = function(bool)
+										PVP.cocktail_cfg_edit(bool, "show")
+									end,
+								}),
+							} },
+							PVP.can_pick_cocktail() and {
+								n = G.UIT.C,
+								config = {
+									align = "cm", minw = 3.8, minh = 0.7, padding = 0.1, r = 0.1,
+									colour = G.C.BLUE, hover = true, shadow = true,
+									button = "mp_pvp_cocktail_gallery", ref_table = { back_func = "setup_run" },
+								},
+								nodes = {
+									{ n = G.UIT.T, config = { text = localize("k_pvp_spotlight_cocktails"), scale = 0.4, colour = G.C.WHITE, shadow = true } },
+								},
+							} or nil,
 						},
 					},
 					{ n = G.UIT.R, config = { align = "cl", padding = 0.4, minh = 0.4 } }, -- empty space row because i'm bad at ui

@@ -142,9 +142,9 @@ local function list(ctx)
 	else
 		for _, setting in ipairs(settings) do
 			rows[#rows + 1] = O.setting_row(setting, ctx)
-		end
-		if cat.key == "decks" then
-			rows[#rows + 1] = O.cocktail_picker(ctx)
+			if setting.key == "deck_mode" then
+				rows[#rows + 1] = O.cocktail_panel(ctx)
+			end
 		end
 	end
 	return { n = G.UIT.C, config = { align = "tm", minw = 9.2, minh = 6.4, r = 0.1, padding = 0.1, colour = G.C.BLACK }, nodes = rows }
@@ -174,7 +174,6 @@ end
 
 function O.open()
 	O.picker_field = nil
-	O.state.spotlight = nil
 	O.ensure_focus()
 	O.pane = MPAPI.ui_element(function()
 		if O.state.cat == "workshop" then return O.wall_description() end
@@ -265,6 +264,7 @@ local function later(fn)
 		end,
 	}))
 end
+O.later = later
 
 function O.refresh()
 	if not O.is_open() then

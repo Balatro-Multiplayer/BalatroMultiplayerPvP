@@ -44,7 +44,7 @@ function O.label(setting)
 end
 
 local VALUE_KEYS = {
-	deck_mode = { select = "k_pvp_option_select", draft = "k_pvp_option_draft", different = "k_pvp_option_different" },
+	deck_mode = { select = "k_pvp_option_select", draft = "k_pvp_option_draft", different = "k_pvp_option_different", spotlight = "k_pvp_option_spotlight" },
 	seed_mode = { random = "k_random", set = "k_pvp_option_set", different = "k_pvp_option_different" },
 }
 

@@ -30,9 +30,8 @@ G.FUNCS.start_run = function(e, args)
 			PVP.LOBBY.deck.challenge = args.challenge and args.challenge.id or ""
 			-- Publish the host's pick through the lobby metadata: every client's metadata mirror, and
 			-- the lobby view refresh on that change, take it from there.
-			local lobby = MPAPI.get_current_lobby()
-			if PVP.LOBBY.is_host and lobby then
-				lobby:set_metadata(PVP.pvp_lobby_metadata(PVP._pvp_gamemode, PVP._pvp_kind))
+			if PVP.LOBBY.is_host and MPAPI.get_current_lobby() then
+				PVP.publish_deck_pick()
 			end
 		else
 			start_run_ref(e, {

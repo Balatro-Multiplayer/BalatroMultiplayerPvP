@@ -6,17 +6,19 @@ the constituent decks, but their lists of Spotlight recipes can differ.
 
 ## Pick a Spotlight
 
-1. Create a private Nemesis lobby. In **Lobby Options → Decks & Seed**, leave
-   Deck Mode on **Select**. A guest can join before or after the pick.
-2. Browse **Spotlight Cocktails**. Check the three decks in order and press
-   **Use Cocktail**. Browsing alone doesn't publish anything.
-3. Check the name on both deck buttons and the ingredients in the guest's
+1. Create a private Nemesis lobby. In **Lobby Options → Decks & Seed**, set
+   Deck Mode to **Spotlight**. The latest Cocktail is picked and drawn under the
+   row. A guest can join before or after.
+2. **Change Cocktail** opens the gallery. Hover a deck for its description; press
+   a tile to pick it.
+3. Check the name on both deck buttons and the same three decks in the guest's
    Lobby Options. The guest must ready again. Start and rematch in the same
    lobby; both runs should apply the same three decks on both clients.
-4. **Clear mix** returns to the current host's ordinary rolls. It keeps the
-   selected back. Clear before switching to a different deck, Draft, Different
-   Decks or a ruleset with a required back. If those conflict with the fixed
-   choice, Start refuses rather than quietly rolling something else.
+4. The deck button still opens the run setup screen. Picking the Cocktail Deck
+   there changes the stake and keeps the mix. Picking another deck returns Deck
+   Mode to Select.
+5. Any other Deck Mode, or a ruleset with its own deck, ends the mix and gives
+   back the deck it replaced. Returning to Spotlight finds the same Cocktail.
 
 `PVP.spotlight_cocktails()` supplies the historical picks. Entries preserve
 the announced order of the three backs. Where a separate title isn't known,
@@ -36,7 +38,7 @@ assert(PVP.set_private_cocktail({
 }))
 ```
 
-This selects the Cocktail back too. The call returns `true` when submitted,
+This sets Deck Mode to Spotlight and the Cocktail back too. The call returns `true` when submitted,
 or `false, reason` without publishing on invalid input. Use one to three
 distinct keys from `PVP.get_cocktail_decks()`, **in application order**.
 The name is optional. The existing receiver rejects the entire mix and leaves
@@ -51,15 +53,19 @@ Between games the host can replace the mix with another call or run
 
 ## What survives
 
-The host sends `deck`, `cocktail_recipe = {name, decks}` and
-`private_cocktail = {fixed, revision}` in one metadata patch. Clear writes
-`cocktail_recipe = false` and a new revision with `fixed = false`. Other lobby
-patches merge without overwriting these keys. A promoted guest uses this
-policy, **not** the presence of a recipe: ordinary rolls leave a recipe too.
+Deck Mode decides whether the mix is fixed, and both go out in one metadata
+patch: the settings (`deck_mode = "spotlight"`), `deck`,
+`cocktail_recipe = {name, decks}` and
+`private_cocktail = {fixed, revision, mix, back}`. Leaving Spotlight writes
+`cocktail_recipe = false` and a new revision with `fixed = false`; it keeps
+`mix` for a return and restores `back`. Other lobby patches merge without
+overwriting these keys. A promoted guest uses this policy, **not** the presence
+of a recipe: ordinary rolls leave a recipe too.
 
 The revision only identifies edits within the lobby. Nakama doesn't reset
 Ready on metadata writes. PvP waits for the edit echo and an Unready from
-each existing guest, using the normal server Ready action. This is a client
+each existing guest, using the normal server Ready action. A newer edit replaces
+one still waiting. This is a client
 guard, not server enforcement or a versioned Ready protocol. A missed echo
 or Unready can stall the edit; recreate the lobby if necessary.
 
@@ -71,6 +77,10 @@ or Unready can stall the edit; recreate the lobby if necessary.
 - **Replay:** The run log records the back, not the ordered mix. Record the
   resolved mix per run and restore it before deck application in replay and
   crash catch-up; `PVP.cocktail_recipe()` currently requires a lobby code.
+
+A change of private game mode resets everyone's Ready on the server itself, so it
+also settles an edit still waiting for an Unready. The Cocktail doesn't use that
+reset: it marks a new mode, and clients drop their Teams picks with it.
 
 Headless two-client check from the PvP root:
 `MPAPI_DIR=/path/to/BalatroMultiplayerAPI luajit tests/unit/private_cocktail_test.lua`.

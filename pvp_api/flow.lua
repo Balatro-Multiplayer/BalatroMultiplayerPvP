@@ -93,6 +93,9 @@ function PVP.set_private_lobby_mode(mode)
 				PVP.resolve_lobby_settings(meta, meta.setting_choices, PVP.lobby_settings_policy(meta.ruleset))
 			end
 			if not lobby:set_metadata(meta, { reset_ready = true }) then return false end
+			-- Everyone is unready on the server now, so no Cocktail edit waits for an
+			-- Unready, which the server would refuse as older than this change.
+			lobby._pvp_cocktail_change = nil
 			PVP.mirror_lobby_metadata(lobby)
 			return true
 		end
@@ -150,68 +153,123 @@ function PVP.pvp_lobby_metadata(gamemode_key, kind)
 	return meta
 end
 
--- How a private lobby picks its deck: the host chooses one, or the players run the Draft.
-PVP.DeckMode = { SELECT = "select", DRAFT = "draft" }
+-- How a private lobby picks its deck: the host chooses one, the players run the Draft,
+-- or everyone plays the Spotlight Cocktail the host picked.
+PVP.DeckMode = { SELECT = "select", DRAFT = "draft", SPOTLIGHT = "spotlight" }
 
 -- Lobby config fields a private lobby's host can set, carried in the lobby metadata:
 -- every key the lobby settings schema writes (lib/lobby_settings.lua).
 PVP.PRIVATE_OPTION_KEYS = PVP.lobby_settings_config_keys()
 
-function PVP.can_select_shared_deck(meta)
-	-- Check local choices too: a newer Lobby Options write can still be in flight.
-	local function allowed(config)
-		return config.deck_mode == PVP.DeckMode.SELECT and not config.different_decks
-			and not MPAPI.resolve_ruleset_field(config.ruleset, "required_back")
-	end
-	return allowed(meta) and allowed(PVP.LOBBY.config)
+-- The lobby's fixed Cocktail as last written: { fixed, revision, mix, back }. The host
+-- reads its own unechoed edit. `mix` outlives leaving Spotlight, so going back finds the
+-- same Cocktail; `back` is the deck Spotlight replaced.
+local function cocktail_policy(lobby)
+	return (lobby:get_metadata(true) or {}).private_cocktail or { revision = 0 }
 end
 
--- Only an explicit edit changes the policy. A normal private roll also leaves a
--- cocktail_recipe in metadata, but that is the last result, not a pin. Other
--- private settings patches omit both keys; the server shallow-merges them.
-local function publish_private_cocktail(mix)
+-- The Cocktail every player plays in Spotlight; nil in the other Deck Modes. A normal
+-- private roll also leaves a cocktail_recipe in the metadata, but that is a past result.
+function PVP.spotlight_mix()
 	local lobby = MPAPI.get_current_lobby()
-	local meta = lobby and lobby:get_metadata()
+	local policy = lobby and cocktail_policy(lobby)
+	return policy and policy.fixed and policy.mix or nil
+end
+
+-- Deck Mode decides whether the mix is fixed. Returns the metadata that brings the mix in
+-- line with it, or nil when nothing moves. `mix` replaces the current one.
+local function cocktail_patch(lobby, mix)
+	local config, old = PVP.LOBBY.config, cocktail_policy(lobby)
+	local on = config.deck_mode == PVP.DeckMode.SPOTLIGHT
+	if on == (old.fixed == true) and not mix then return nil end
+	if PVP._pvp_kind ~= PVP.LobbyAccess.PRIVATE or not MPAPI.has_server_referee(lobby) then return nil end
+
+	local cocktail = G.P_CENTERS.b_mp_cocktail.name
+	local new = { fixed = on, revision = old.revision + 1, mix = mix or old.mix }
+	if on then
+		if not new.mix then
+			local latest = PVP.spotlight_cocktails()[1]
+			new.mix = { name = latest.name or latest.creator, decks = latest.decks }
+		end
+		new.back = old.fixed and old.back or config.back
+		config.back = cocktail
+	elseif config.back == cocktail and old.back then
+		config.back = old.back
+	end
+	return { private_cocktail = new, cocktail_recipe = on and new.mix or false }
+end
+
+-- Host: publish the lobby's settings, and the fixed Cocktail when Deck Mode moved it.
+-- One write, so no client sees one without the other. When it can't be sent, returns
+-- false and puts the lobby's settings back.
+function PVP.publish_lobby_settings(mix)
+	local lobby = MPAPI.get_current_lobby()
+	if not (lobby and lobby.is_host) then return false end
+	local patch = cocktail_patch(lobby, mix)
+	local meta = PVP.pvp_lobby_metadata(PVP._pvp_gamemode, PVP._pvp_kind)
+	for key, value in pairs(patch or {}) do meta[key] = value end
+	if lobby:set_metadata(meta) == false then
+		PVP.mirror_lobby_metadata(lobby)
+		return false
+	end
+	if patch then
+		-- Not the server's atomic Ready reset: that one marks a mode change, which also
+		-- drops everyone's team. Don't accept an old Ready while this patch and the
+		-- guests' Unready cross.
+		lobby._pvp_cocktail_change = { revision = patch.private_cocktail.revision }
+		PVP.reset_ready_state()
+	end
+	return true
+end
+
+-- Whether the host can pick a Spotlight Cocktail now, else false and why not.
+function PVP.can_pick_cocktail()
+	local lobby = MPAPI.get_current_lobby()
 	if not (lobby and lobby.is_host and lobby.mod_id == PVP.id and lobby.code and MPAPI.has_server_referee(lobby)) then
 		return false, "Only the host of a connected PvP lobby can change its Cocktail."
 	end
-	-- Party uses the private client kind too; require the server type and
-	-- the host-authored lobby kind to agree before writing.
-	if PVP._pvp_kind ~= PVP.LobbyAccess.PRIVATE or not meta or meta.kind ~= PVP.LobbyAccess.PRIVATE
-		or lobby.type ~= MPAPI.LobbyType.PRIVATE or lobby.group_queue or lobby:is_game_started() or lobby._pvp_start_pending then
+	-- Require the host-authored lobby kind to agree before writing.
+	if not PVP.can_edit_private_lobby() or (lobby:get_metadata(true) or {}).kind ~= PVP.LobbyAccess.PRIVATE
+		or lobby.group_queue or lobby._pvp_start_pending then
 		return false, "Only the host of an idle private PvP lobby can change its Cocktail."
 	end
-	if lobby._pvp_cocktail_change then return false, "Waiting for the previous Cocktail change." end
-
-	local current = meta.private_cocktail
-	local revision = (current and current.revision or 0) + 1
-	local patch = { private_cocktail = { fixed = mix ~= nil, revision = revision }, cocktail_recipe = mix or false }
-	if mix then
-		if not PVP.can_select_shared_deck(meta) then
-			return false, "Select a shared deck without a ruleset-required back first."
-		end
-		patch.deck = G.P_CENTERS.b_mp_cocktail.name
-		PVP.LOBBY.config.back = patch.deck
-	elseif not (current and current.fixed) then
-		return true
+	if PVP.lobby_setting_locked(PVP.lobby_setting("deck_mode"), PVP.lobby_settings_policy(PVP.LOBBY.config.ruleset)) then
+		return false, "This ruleset picks its own deck."
 	end
-
-	-- The server owns Ready but doesn't reset it on metadata edits. Don't
-	-- accept an old Ready while this patch and the guests' Unready cross.
-	lobby._pvp_cocktail_change = { revision = revision }
-	PVP.reset_ready_state()
-	lobby:set_metadata(patch)
 	return true
+end
+
+local function choose_deck_mode(mode, mix)
+	PVP.LOBBY.setting_choices.deck_mode = mode
+	PVP.resolve_current_lobby_settings()
+	if PVP.publish_lobby_settings(mix) then return true end
+	return false, "The lobby is not connected."
+end
+
+-- Host: publish the deck and stake picked in the run setup screen. Another deck ends
+-- Spotlight; the Cocktail Deck keeps it, so the stake can change under the same mix.
+function PVP.publish_deck_pick()
+	local config = PVP.LOBBY.config
+	if config.deck_mode == PVP.DeckMode.SPOTLIGHT and config.back ~= G.P_CENTERS.b_mp_cocktail.name then
+		choose_deck_mode(PVP.DeckMode.SELECT)
+	else
+		PVP.publish_lobby_settings()
+	end
 end
 
 function PVP.set_private_cocktail(recipe)
 	local mix, err = PVP.validate_cocktail_recipe(recipe, true)
 	if not mix then return false, err end
-	return publish_private_cocktail(mix)
+	local ok, reason = PVP.can_pick_cocktail()
+	if not ok then return false, reason end
+	return choose_deck_mode(PVP.DeckMode.SPOTLIGHT, mix)
 end
 
 function PVP.clear_private_cocktail()
-	return publish_private_cocktail(nil)
+	local ok, reason = PVP.can_pick_cocktail()
+	if not ok then return false, reason end
+	if PVP.LOBBY.config.deck_mode ~= PVP.DeckMode.SPOTLIGHT then return true end
+	return choose_deck_mode(PVP.DeckMode.SELECT)
 end
 
 function PVP.pvp_create_private_lobby(gamemode_key)
@@ -354,11 +412,6 @@ function PVP.pvp_start_match()
 		local mix, err = PVP.validate_cocktail_recipe(meta.cocktail_recipe, true)
 		if not mix then
 			PVP.UI.UTILS.overlay_message(err)
-			return
-		end
-		if not PVP.can_select_shared_deck(meta)
-			or meta.deck ~= G.P_CENTERS.b_mp_cocktail.name or PVP.LOBBY.config.back ~= meta.deck then
-			PVP.UI.UTILS.overlay_message("Select the shared Cocktail deck or clear the fixed Cocktail first.")
 			return
 		end
 	end

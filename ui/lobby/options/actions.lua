@@ -3,19 +3,12 @@
 
 local O = PVP.lobby_opts
 
-local function publish()
-	local lobby = MPAPI.get_current_lobby()
-	if lobby and lobby.is_host then
-		return lobby:set_metadata(PVP.pvp_lobby_metadata(PVP._pvp_gamemode, PVP._pvp_kind))
-	end
-end
-
 local function changed(setting)
 	PVP.resolve_current_lobby_settings()
 	if setting then
 		O.state.focus = setting.key
 	end
-	publish()
+	PVP.publish_lobby_settings()
 	O.refresh()
 end
 
@@ -139,11 +132,7 @@ local function select_format(lobby, field, key)
 		if key == ruleset and O.format_compatible(lobby, field, key) then
 			PVP.LOBBY.config.ruleset = key
 			PVP.resolve_current_lobby_settings()
-			if publish() == false then
-				PVP.mirror_lobby_metadata(lobby)
-				return false
-			end
-			return true
+			return PVP.publish_lobby_settings()
 		end
 	end
 	return false

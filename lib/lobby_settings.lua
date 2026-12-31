@@ -36,7 +36,7 @@ end
 local BOOL = { false, true }
 
 -- PVP.DeckMode lives in pvp_api/flow.lua, which loads after lib/; its values are these.
-local DECK_SELECT, DECK_DRAFT = "select", "draft"
+local DECK_SELECT, DECK_DRAFT, DECK_SPOTLIGHT = "select", "draft", "spotlight"
 local DEFAULT_FIXED_SEED = "AAAAAAAA"
 
 PVP.LOBBY_SETTING_CATEGORIES = {
@@ -71,19 +71,20 @@ PVP.LOBBY_SETTINGS = {
 	{
 		key = "deck_mode",
 		cat = "decks",
-		values = { "select", "draft", "different" },
+		values = { "select", "draft", "different", "spotlight" },
 		default = "select",
 		description_variant = function(config) return config.ruleset == PVP.RulesetKey.ALMANAC and "almanac" or nil end,
-		needs = { draft = "server_referee" },
+		needs = { draft = "server_referee", spotlight = "server_referee" },
 		writes = { "deck_mode", "different_decks", "random_loadout" },
 		get = function(config)
 			if config.different_decks == true then
 				return "different"
 			end
-			return config.deck_mode == DECK_DRAFT and "draft" or "select"
+			local mode = config.deck_mode
+			return (mode == DECK_DRAFT or mode == DECK_SPOTLIGHT) and mode or DECK_SELECT
 		end,
 		set = function(config, value)
-			config.deck_mode = value == "draft" and DECK_DRAFT or DECK_SELECT
+			config.deck_mode = value == "different" and DECK_SELECT or value
 			config.different_decks = value == "different"
 			if value ~= "different" then
 				config.random_loadout = false
