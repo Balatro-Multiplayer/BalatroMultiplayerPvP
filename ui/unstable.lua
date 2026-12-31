@@ -1,5 +1,5 @@
 -- Closed Workshop playtest. MPAPI hides G.title_top.cards while our logo is active;
--- own two draggable Moveables instead of editing cards owned by other mods.
+-- own two standalone Cards instead of editing cards owned by other mods.
 if PVP.ENV.workshop_playtest ~= true then return end
 
 local lg = love.graphics
@@ -39,89 +39,99 @@ end
 
 -- Cosmetic RNG only, preserving the old 1/4 gate and 499:350:150:1 pool.
 local rng = love.math.newRandomGenerator(os.time())
-local editions = { "foil", "holographic", "polychrome", "negative" }
 local function roll()
 	local n = rng:random(4000)
-	if n <= 499 then return 1 end
-	if n <= 849 then return 2 end
-	if n <= 999 then return 3 end
-	if n == 1000 then return 4 end
-	return 0
+	if n <= 499 then return "e_foil" end
+	if n <= 849 then return "e_holo" end
+	if n <= 999 then return "e_polychrome" end
+	if n == 1000 then return "e_negative" end
+	return false
 end
 
-local function tile(atlas, x, y)
-	return lg.newQuad(x * atlas.px, y * atlas.py, atlas.px, atlas.py, atlas.image:getDimensions())
+local function nope(card)
+	attention_text({
+		text = localize("k_nope_ex"),
+		scale = 0.8,
+		hold = 0.8,
+		major = card,
+		backdrop_colour = G.C.SECONDARY_SET.Tarot,
+		align = "cm",
+		silent = true,
+	})
+	card:juice_up(0.3, 0.5)
+	play_sound("tarot2", 1, 0.4)
+	G.E_MANAGER:add_event(Event({
+		trigger = "after",
+		delay = 0.06 * G.SETTINGS.GAMESPEED,
+		blockable = false,
+		blocking = false,
+		func = function()
+			if not card.removed then play_sound("tarot2", 0.76, 0.4) end
+			return true
+		end,
+	}))
 end
 
--- Native drag and popup lifecycle without gameplay Card or edition hooks.
-local Ace = Moveable:extend()
-
-function Ace:init(logo, side)
-	local scale = logo.T.w / 333 * 0.66
-	Moveable.init(self, 0, 0, 71 * scale, 95 * scale)
-	self.parent, self.side = logo, side
-	self.config.center = G.P_CENTERS.c_base
-	self.states.collide.can = true
-	self.states.click.can = shader ~= nil
-	self.click_timeout = 0.3
-	self.zoom = true
-	self.CT = self.VT
-	self:place()
-	self:hard_set_VT()
+local function reroll(card)
+	local edition = roll()
+	card.parent.unstable.idle = nil
+	card.parent.unstable.rolls[card.side] = edition
+	card:set_edition(edition or nil, true, not edition or G.SETTINGS.reduced_motion)
+	if not edition and not G.SETTINGS.reduced_motion then nope(card) end
+	if card.children.h_popup then
+		card:stop_hover()
+		card:hover()
+	end
 end
 
-function Ace:click()
-	if self.dragged or G.OVERLAY_MENU then return end
-	local state = self.parent.unstable
-	state.rolls[self.side] = roll()
-	state.reveal[self.side] = G.TIMERS.REAL
+-- Only the word falls behind. Card movement and the other client's clock stay native.
+local function pull(card, dx, dy, t, dt)
+	local distance = math.sqrt(dx * dx + dy * dy)
+	local strain = math.min(1, distance / 175)
+	local resistance = 0.6 / (1 + distance / 140)
+	local p = card.pull or { x = 0, y = 0, clock = t - dt, sampled = t - dt, frame = t }
+	card.pull = p
+	p.released = nil
+	p.clock = p.clock + dt * (1 - 0.88 * strain)
+	if strain > 0.8 and t - p.sampled < 0.1 then return end
+	local follow = 1 - math.exp(-(t - p.sampled) / (0.02 + 0.14 * strain))
+	p.x = p.x + (dx * resistance - p.x) * follow
+	p.y = p.y + (dy * resistance - p.y) * follow
+	p.sampled, p.frame = t, p.clock
 end
 
-function Ace:place()
+local function place(self, dt)
 	local logo = self.parent
 	local t = G.SETTINGS.reduced_motion and 0 or G.TIMERS.REAL - logo.unstable.start
-	self.age = G.TIMERS.REAL - logo.unstable.reveal[self.side]
-	local revealed = G.SETTINGS.reduced_motion or self.age >= 0
-	local edition = shader and revealed and logo.unstable.rolls[self.side] or 0
-	if edition ~= self.edition then
-		self.edition = edition
-		if self.children.h_popup then
-			self:stop_hover()
-			self:hover()
-		end
-	end
 	local v = logo.VT
 	local x = v.x + (166 + self.side * 143) * v.w / 333 - self.T.w / 2
 	local y = v.y + (86 + 2 * math.sin(t * 1.7) * self.side) * v.h / 216 - self.T.h / 2
 	-- The controller compares only press and release positions. Don't reroll
 	-- when someone pulls the logo out and drags the ace back to its start.
-	if not self.states.drag.is then self.dragged = false end
 	if self.states.drag.is then
 		if Vector_Dist(G.CONTROLLER.cursor_down.T, G.CURSOR.T) >= G.MIN_CLICK_DIST then self.dragged = true end
-		self.released = nil
-		-- Resist long pulls. Keep the word readable even at the edge of the screen.
-		local dx, dy = (self.VT.x - x) * 333 / v.w, (self.VT.y - y) * 216 / v.h
-		local resistance = 0.6 / (1 + math.sqrt(dx * dx + dy * dy) / 140)
-		self.pull_x, self.pull_y = dx * resistance, dy * resistance
-	elseif self.pull_x and not self.released then
-		self.released = t
+	else
+		self.dragged = false
 	end
-	if G.SETTINGS.reduced_motion or (self.released and t - self.released > 0.8) then
-		self.pull_x, self.pull_y, self.released = nil, nil, nil
+	if G.SETTINGS.reduced_motion then
+		self.pull = nil
+	elseif self.states.drag.is and self.dragged then
+		pull(self, (self.VT.x - x) * 333 / v.w, (self.VT.y - y) * 216 / v.h, t, dt)
+	elseif self.pull then
+		self.pull.released = self.pull.released or t
+		if t - self.pull.released > 0.8 then self.pull = nil end
 	end
 	if self.states.drag.is then return end
 	self.T.x, self.T.y = x, y
 	self.T.r = self.side * 0.15
 end
 
-function Ace:hover()
-	if G.debug_tooltip_toggle or G.OVERLAY_MENU or (self.states.drag.is and not G.CONTROLLER.HID.touch) then return end
-	self:juice_up(0.05, 0.03)
-	play_sound("paper1", 1, 0.35)
+local function unstable_tooltip(self)
 	local function line(text)
 		return SMODS.localize_box(loc_parse_string(text), { scale = 1 })
 	end
-	self.ability_UIBox_table = {
+	local badge = self.edition and self.edition.type
+	return {
 		card_type = "Default",
 		name = line("{C:dark_edition}Unstable"),
 		main = {
@@ -130,12 +140,13 @@ function Ace:hover()
 			line("work as intended"),
 			line("{C:inactive}Cannot be sold"),
 			line("{C:inactive}(Cosmetic only)"),
-			shader and line("{C:attention}Click to reroll") or nil,
 		},
-		badges = { editions[self.edition] },
+		badges = { badge == "holo" and "holographic" or badge },
 	}
-	self.config.h_popup = G.UIDEF.card_h_popup(self)
-	self.config.h_popup_config = {
+end
+
+local function align_tooltip(self)
+	return {
 		major = self,
 		parent = self,
 		type = self.side == -1 and "cr" or "cl",
@@ -144,57 +155,81 @@ function Ace:hover()
 		r_bond = "Weak",
 		wh_bond = "Weak",
 	}
-	Node.hover(self)
 end
 
-function Ace:draw()
-	local state, side, edition = self.parent.unstable, self.side, self.edition
-	local base, deck = G.ASSET_ATLAS.centers, G.ASSET_ATLAS.cards_1
-	if not (base and deck and base.image and deck.image) then return end
-	if state.base ~= base.image or state.deck ~= deck.image then
-		state.base, state.deck = base.image, deck.image
-		-- Fixed vanilla atlas coordinates, independent of modded suit/rank definitions.
-		state.blank = tile(base, 1, 0)
-		state[-1] = tile(deck, 12, 3)
-		state[1] = tile(deck, 12, 0)
+local function make_ace(logo, side)
+	local scale = logo.T.w / 333 * 0.66
+	local front = side == -1 and G.P_CARDS.S_A or G.P_CARDS.H_A
+	local card = Card(0, 0, 71 * scale, 95 * scale, front, G.P_CENTERS.c_base)
+	card.parent, card.side = logo, side
+	card.generate_UIBox_ability_table = unstable_tooltip
+	card.align_h_popup = align_tooltip
+	function card:click()
+		if not self.dragged and not G.OVERLAY_MENU then reroll(self) end
 	end
-	local pop = not G.SETTINGS.reduced_motion and self.age >= 0 and self.age < 0.8
-	lg.push("all")
-	prep_draw(self, 1)
-	lg.translate(self.VT.w / 2, self.VT.h / 2)
-	lg.scale(self.VT.w / 71 * (1 + (pop and 0.12 * math.exp(-self.age * 7) or 0)))
-	lg.setColor(ink)
-	lg.rectangle("fill", -36, -44, 72, 96, 5)
-	lg.setColor(side == 1 and red or blue)
-	lg.rectangle("fill", -37, -49, 74, 98, 5)
-	if shader then
-		shader:send("edition", edition)
-		shader:send("sheet", { base.image:getWidth() / base.px, base.image:getHeight() / base.py })
-		lg.setShader(shader)
+	place(card, 0)
+	card:hard_set_VT()
+	local edition = logo.unstable.rolls[side]
+	if edition then card:set_edition(edition, true, true) end
+	return card
+end
+
+local function materialize(card)
+	if G.SETTINGS.reduced_motion then
+		card.states.visible = true
+		return
 	end
-	lg.setColor(paper)
-	lg.draw(base.image, state.blank, -35.5, -47.5)
-	lg.setShader()
-	lg.setColor(G.C.WHITE)
-	if edition == 4 then
-		shader:send("edition", 5)
-		lg.setShader(shader)
+	card:start_materialize({ G.C.WHITE, card.side == -1 and blue or red }, true, 1.2)
+	play_sound("whoosh1", 0.3 + rng:random() * 0.1, 0.2)
+	play_sound("crumple" .. rng:random(5), 0.6 + rng:random() * 0.2, 0.35)
+end
+
+local function update_aces(state, dt)
+	local left, right = unpack(state.aces)
+	place(left, dt)
+	place(right, dt)
+	local controller = G.CONTROLLER
+	if G.OVERLAY_MENU or not left.parent.states.visible or controller.dragging.target then
+		state.idle = nil
+		return
 	end
-	lg.draw(deck.image, state[side], -35.5, -47.5)
-	lg.setShader()
-	if pop and edition == 0 then
-		label("Nope!", 0, -57, 19, ink)
-		label("Nope!", 0, -59, 19, lime)
+
+	-- Advance only on the visible menu. Never queue up missed beats behind an overlay.
+	local reduced = G.SETTINGS.reduced_motion
+	if not left.states.visible then materialize(left) end
+	if not right.states.visible then
+		state.deal = state.deal - dt
+		if reduced or state.deal <= 0 then materialize(right) end
 	end
-	lg.pop()
-	lg.pop()
-	add_to_drawhash(self)
+	if state.rolls[-1] == nil or state.rolls[1] == nil then
+		state.beat = state.beat - dt
+		if reduced or state.beat <= 0 then
+			reroll(state.rolls[-1] == nil and left or right)
+			state.beat = 0.7 + rng:random() * 0.6
+		end
+		return
+	end
+
+	if left.edition and right.edition then return end
+	local cursor = G.CURSOR.T
+	local moved = cursor.x ~= state.x or cursor.y ~= state.y or controller.cursor_down.time ~= state.press
+	state.x, state.y, state.press = cursor.x, cursor.y, controller.cursor_down.time
+	if moved or next(controller.held_keys) or next(controller.held_buttons) then
+		state.idle = nil
+		return
+	end
+	state.idle = (state.idle or 25 + rng:random() * 30) - dt
+	if state.idle <= 0 then
+		local choose_left = right.edition or (not left.edition and rng:random(2) == 1)
+		reroll(choose_left and left or right)
+	end
 end
 
 local function pulled_word(ace, t)
-	local elapsed = ace.released and t - ace.released or 0
+	local p = ace.pull
+	local elapsed = p.released and t - p.released or 0
 	local spring = math.exp(-6 * elapsed) * math.cos(20 * elapsed)
-	local x, y = ace.pull_x * spring, ace.pull_y * spring
+	local x, y = p.x * spring, p.y * spring
 	local strain = math.min(1, math.sqrt(x * x + y * y) / 38)
 	local left = ace.side == -1
 	local cx, cy = left and 114 or 224, left and 49 or 94
@@ -202,7 +237,7 @@ local function pulled_word(ace, t)
 	y = math.max(23 - cy, math.min(115 - cy, y))
 	if strain > 0.55 then
 		local colour = left and blue or red
-		shader:send("edition", -3)
+		shader:send("layer", 2)
 		lg.setShader(shader)
 		lg.draw(words[ace.side], 42, -20, 0, 0.75)
 		lg.setShader()
@@ -213,7 +248,9 @@ local function pulled_word(ace, t)
 		label(left and "P1 / DO NOT MOVE" or "P2 / DO NOT MOVE", cx, cy - 25, 9, colour)
 	end
 	lg.setColor(G.C.WHITE)
-	shader:send("edition", -2)
+	shader:send("layer", 1)
+	-- Fast-forward on release, bounding playback speed even after a very long hold.
+	shader:send("clock_s", math.min(t, p.frame + elapsed * 3))
 	shader:send("strain", strain * ace.side)
 	lg.setShader(shader)
 	-- Stretch around the word's own centre, not the centre of the shared atlas.
@@ -244,9 +281,8 @@ local function title(sprite, state)
 	if shader then
 		shader:send("clock_s", t)
 		shader:send("drift", drift)
-		shader:send("detached", { state.aces[1].pull_x and 1 or 0, state.aces[2].pull_x and 1 or 0 })
-		shader:send("edition", -1)
-		shader:send("sheet", { 1, 1 })
+		shader:send("detached", { state.aces[1].pull and 1 or 0, state.aces[2].pull and 1 or 0 })
+		shader:send("layer", 0)
 		lg.setShader(shader)
 	end
 	lg.setColor(G.C.WHITE)
@@ -254,7 +290,7 @@ local function title(sprite, state)
 	lg.setShader()
 	if shader then
 		for _, ace in ipairs(state.aces) do
-			if ace.pull_x then pulled_word(ace, t) end
+			if ace.pull then pulled_word(ace, t) end
 		end
 	end
 	lg.setColor(ink)
@@ -303,8 +339,8 @@ function Game:update(dt)
 		local start = G.TIMERS.REAL
 		local state = {
 			start = start,
-			rolls = { [-1] = roll(), [1] = roll() },
-			reveal = { [-1] = start + 2, [1] = start + 3 },
+			rolls = {}, -- nil until rolled; false remembers a miss across page changes.
+			beat = 1.8 + rng:random() * 0.6,
 		}
 		logo.unstable = state
 		local draw = logo.draw
@@ -325,15 +361,18 @@ function Game:update(dt)
 		local state = logo.unstable
 		if MPAPI.pages.current_key() == "pvp_main_menu" then
 			if not state.aces then
-				state.aces = { Ace(logo, -1), Ace(logo, 1) }
+				state.aces = { make_ace(logo, -1), make_ace(logo, 1) }
 				-- Node:remove cascades to children when MPAPI swaps the title.
 				logo.children.spade, logo.children.heart = state.aces[1], state.aces[2]
-			else
-				for _, ace in ipairs(state.aces) do
-					ace:place()
+				if not state.deal then
+					state.deal = 0.25 + rng:random() * 0.15
+					state.aces[1].states.visible = false
+					state.aces[2].states.visible = false
 				end
 			end
+			update_aces(state, dt)
 		elseif state.aces then
+			state.idle = nil
 			for _, ace in ipairs(state.aces) do
 				ace:remove()
 			end
