@@ -147,5 +147,6 @@ return P.steps(
 			S.check(PVP.LOBBY.team_id == "A" or PVP.LOBBY.team_id == "B", P.role .. " started with a team")
 		end,
 	},
-	P.sync("done")
+	P.sync("done"),
+	P.snapshot("teams_started")
 )
