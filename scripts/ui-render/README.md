@@ -22,7 +22,7 @@ comparing versions: earlier files aren't cleared. Keep game art local.
 The launcher copies only the LÖVE runtime into a temporary bundle and
 disables the window, audio and graphics. `engine.lua` boots Balatro's
 layout code with simulated game state. `compositor.lua` paints the layout
-to PNG. Each scene module owns its stubs and calls `shoot(name, definition)`
+to PNG. Each scene module owns its stubs and calls `render(name, definition)`
 with a real UI definition; the returned UIBox can be checked for expected
 controls. Add new scene names to the launcher's case statement.
 

@@ -1,127 +1,181 @@
--- compositor ---------------------------------------------------------
+-- Paint an already laid-out UIBox into a PNG without a graphics context.
+-- Coordinates come from Balatro in game units; the canvas works in pixels.
 local ffi = require("ffi")
-local F = G.LANG.font
-local OUT = os.getenv("OUT")
-local S = tonumber(os.getenv("PX") or 70)
-assert(S and S >= 1 and S <= 300 and S % 1 == 0, "PX must be an integer from 1 to 300")
-local W, H = G.TILE_W * S, math.floor(G.TILE_H * S)
-local cv, buf
-local function put(x, y, c, a)
-	if x < 0 or y < 0 or x >= W or y >= H or a <= 0 then return end
-	local o = (y * W + x) * 4
-	buf[o] = buf[o] + (c[1] * 255 - buf[o]) * a
-	buf[o + 1] = buf[o + 1] + (c[2] * 255 - buf[o + 1]) * a
-	buf[o + 2] = buf[o + 2] + (c[3] * 255 - buf[o + 2]) * a
-end
-local function rect(x, y, w, h, c, r, line)
-	r = math.min((r or 0) * S * 0.8, w * S / 2, h * S / 2)
-	local x0, y0, x1, y1 = x * S, y * S, (x + w) * S, (y + h) * S
-	local a = c[4] or 1
-	local function inside(px, py, i)
-		if px < x0 + i or py < y0 + i or px > x1 - i or py > y1 - i then return false end
-		local rr = math.max(r - i, 0)
-		local cx = px < x0 + r and x0 + r or px > x1 - r and x1 - r or px
-		local cy = py < y0 + r and y0 + r or py > y1 - r and y1 - r or py
-		return (px - cx) ^ 2 + (py - cy) ^ 2 <= math.max(rr, 0.7) ^ 2 + 1e-6 or (cx == px and cy == py)
+local font_config = G.LANG.font
+local output_dir = os.getenv("OUT")
+local pixels_per_unit = tonumber(os.getenv("PX") or 70)
+assert(
+	pixels_per_unit and pixels_per_unit >= 1 and pixels_per_unit <= 300 and pixels_per_unit % 1 == 0,
+	"PX must be an integer from 1 to 300"
+)
+
+local canvas_width = G.TILE_W * pixels_per_unit
+local canvas_height = math.floor(G.TILE_H * pixels_per_unit)
+local canvas, pixels
+
+local function create_canvas()
+	canvas = love.image.newImageData(canvas_width, canvas_height, "rgba8")
+	pixels = ffi.cast("uint8_t*", canvas:getFFIPointer())
+	for i = 0, canvas_width * canvas_height - 1 do
+		pixels[i * 4] = 84
+		pixels[i * 4 + 1] = 70
+		pixels[i * 4 + 2] = 74
+		pixels[i * 4 + 3] = 255
 	end
-	for py = math.max(0, math.floor(y0)), math.min(H - 1, math.ceil(y1)) do
-		for px = math.max(0, math.floor(x0)), math.min(W - 1, math.ceil(x1)) do
-			if inside(px + 0.5, py + 0.5, 0) and not (line and inside(px + 0.5, py + 0.5, line)) then
-				put(px, py, c, a)
+end
+
+local function blend_pixel(x, y, colour, alpha)
+	if x < 0 or y < 0 or x >= canvas_width or y >= canvas_height or alpha <= 0 then return end
+	local offset = (y * canvas_width + x) * 4
+	pixels[offset] = pixels[offset] + (colour[1] * 255 - pixels[offset]) * alpha
+	pixels[offset + 1] = pixels[offset + 1] + (colour[2] * 255 - pixels[offset + 1]) * alpha
+	pixels[offset + 2] = pixels[offset + 2] + (colour[3] * 255 - pixels[offset + 2]) * alpha
+end
+
+local function draw_rect(x, y, w, h, colour, radius, outline)
+	local scale = pixels_per_unit
+	radius = math.min((radius or 0) * scale * 0.8, w * scale / 2, h * scale / 2)
+	local x0, y0, x1, y1 = x * scale, y * scale, (x + w) * scale, (y + h) * scale
+
+	-- An outline is the outer rounded rectangle minus its inset.
+	local function inside(px, py, inset)
+		if px < x0 + inset or py < y0 + inset or px > x1 - inset or py > y1 - inset then return false end
+		local inner_radius = math.max(radius - inset, 0)
+		local cx = px < x0 + radius and x0 + radius or px > x1 - radius and x1 - radius or px
+		local cy = py < y0 + radius and y0 + radius or py > y1 - radius and y1 - radius or py
+		return (px - cx) ^ 2 + (py - cy) ^ 2 <= math.max(inner_radius, 0.7) ^ 2 + 1e-6 or (cx == px and cy == py)
+	end
+
+	for py = math.max(0, math.floor(y0)), math.min(canvas_height - 1, math.ceil(y1)) do
+		for px = math.max(0, math.floor(x0)), math.min(canvas_width - 1, math.ceil(x1)) do
+			if inside(px + 0.5, py + 0.5, 0) and not (outline and inside(px + 0.5, py + 0.5, outline)) then
+				blend_pixel(px, py, colour, colour[4] or 1)
 			end
 		end
 	end
 end
-local function text(f, str, x, y, sc, c, verticalHeight)
-	local k = sc * F.FONTSCALE / G.TILESIZE * S
-	local pen = F.TEXT_OFFSET.x * k
-	local base = (F.TEXT_OFFSET.y + f.r:getAscent()) * k
-	local left, top = math.floor(x * S), math.floor((y + (verticalHeight or 0)) * S)
-	for _, cp in utf8.codes(str) do
-		local gd = f:gl(cp)
-		if gd then
-			local bw, bh, bx, by = gd.w, gd.h, gd.bx, gd.by
-			local gp, gn = gd.p, gd.n
-			if bw > 0 then
-				local X0, Y0 = pen + bx * k, base - by * k
-				for py = math.floor(Y0), math.ceil(Y0 + bh * k) do
-					for px = math.floor(X0), math.ceil(X0 + bw * k) do
-						local s = 0
-						for i = 0, 2 do
-							for j = 0, 2 do
-								local gx = math.floor((px + (i + 0.5) / 3 - X0) / k)
-								local gy = math.floor((py + (j + 0.5) / 3 - Y0) / k)
-								if gx >= 0 and gy >= 0 and gx < bw and gy < bh then
-									s = s + gp[(gy * bw + gx) * gn + gn - 1] / 255
-								end
-							end
-						end
-						-- Vertical labels start at the lower left and run upwards.
-						local dx, dy = px, py
-						if verticalHeight then
-							dx, dy = py, -px - 1
-						end
-						put(left + dx, top + dy, c, s / 9 * (c[4] or 1))
-					end
-				end
+
+local SAMPLES = 3
+
+-- Coverage is the fraction of a destination pixel covered by the glyph's ink.
+-- Map a 3×3 grid back into the glyph bitmap and average its alpha values.
+-- Sampling only the centre can miss thin strokes when shrinking the font.
+local function sample_glyph_coverage(glyph, px, py, origin_x, origin_y, scale)
+	local coverage = 0
+	local stride = glyph.bytes_per_pixel
+	for i = 0, SAMPLES - 1 do
+		for j = 0, SAMPLES - 1 do
+			local gx = math.floor((px + (i + 0.5) / SAMPLES - origin_x) / scale)
+			local gy = math.floor((py + (j + 0.5) / SAMPLES - origin_y) / scale)
+			if gx >= 0 and gy >= 0 and gx < glyph.width and gy < glyph.height then
+				local alpha_index = (gy * glyph.width + gx) * stride + stride - 1
+				coverage = coverage + glyph.pixels[alpha_index] / 255
 			end
-			pen = pen + gd.adv * k
+		end
+	end
+	return coverage / (SAMPLES * SAMPLES)
+end
+
+local function draw_glyph(glyph, pen, baseline, scale, colour, left, top, vertical)
+	if glyph.width == 0 then return end
+	local origin_x = pen + glyph.bearing_x * scale
+	local origin_y = baseline - glyph.bearing_y * scale
+	for py = math.floor(origin_y), math.ceil(origin_y + glyph.height * scale) do
+		for px = math.floor(origin_x), math.ceil(origin_x + glyph.width * scale) do
+			local coverage = sample_glyph_coverage(glyph, px, py, origin_x, origin_y, scale)
+			-- Vertical labels start at the lower left and run upwards.
+			local dx, dy = px, py
+			if vertical then
+				dx, dy = py, -px - 1
+			end
+			blend_pixel(left + dx, top + dy, colour, coverage * (colour[4] or 1))
 		end
 	end
 end
-local function draw(e)
-	local c = e.config
-	local t = e.VT
-	if e.UIT == G.UIT.T then
-		if c.colour[4] > 0.01 then
-			local vertical = c.vert and t.h
-			if c.shadow or c.button_UIE then
-				text(F.FONT, c.text, t.x, t.y + 0.035, c.scale, { 0, 0, 0, 0.3 }, vertical)
-			end
-			text(F.FONT, c.text, t.x, t.y, c.scale, c.colour, vertical)
+
+local function draw_text(text, x, y, scale, colour, vertical_height)
+	local font = font_config.FONT
+	local pixel_scale = scale * font_config.FONTSCALE / G.TILESIZE * pixels_per_unit
+	local pen = font_config.TEXT_OFFSET.x * pixel_scale
+	local baseline = (font_config.TEXT_OFFSET.y + font.rasterizer:getAscent()) * pixel_scale
+	local left = math.floor(x * pixels_per_unit)
+	local top = math.floor((y + (vertical_height or 0)) * pixels_per_unit)
+
+	for _, codepoint in utf8.codes(text) do
+		local glyph = font:getGlyph(codepoint)
+		if glyph then
+			draw_glyph(glyph, pen, baseline, pixel_scale, colour, left, top, vertical_height)
+			pen = pen + glyph.advance * pixel_scale
 		end
-	elseif e.UIT == G.UIT.O then
+	end
+end
+
+local function draw_element(element)
+	local config = element.config
+	local bounds = element.VT
+	local x, y, w, h = bounds.x, bounds.y, bounds.w, bounds.h
+	if element.UIT == G.UIT.T then
+		if config.colour[4] > 0.01 then
+			local vertical_height = config.vert and h
+			if config.shadow or config.button_UIE then
+				draw_text(config.text, x, y + 0.035, config.scale, { 0, 0, 0, 0.3 }, vertical_height)
+			end
+			draw_text(config.text, x, y, config.scale, config.colour, vertical_height)
+		end
+	elseif element.UIT == G.UIT.O then
 		-- Generic overlays reserve an empty Moveable for a later hover tip.
-		if c.id ~= "overlay_menu_infotip" then error("Unsupported UI object: " .. tostring(c.id)) end
+		if config.id ~= "overlay_menu_infotip" then error("Unsupported UI object: " .. tostring(config.id)) end
 	else
-		if (c.colour[4] or 1) > 0.01 then
-			if c.shadow then rect(t.x + 0.0, t.y + 0.07, t.w, t.h, { 0, 0, 0, 0.3 }, c.r) end
-			if c.emboss then rect(t.x, t.y + c.emboss, t.w, t.h, darken(c.colour, 0.3), c.r) end
-			rect(t.x, t.y, t.w, t.h, c.colour, c.r)
+		if (config.colour[4] or 1) > 0.01 then
+			if config.shadow then draw_rect(x, y + 0.07, w, h, { 0, 0, 0, 0.3 }, config.r) end
+			if config.emboss then draw_rect(x, y + config.emboss, w, h, darken(config.colour, 0.3), config.r) end
+			draw_rect(x, y, w, h, config.colour, config.r)
 		end
-		if c.outline then rect(t.x, t.y, t.w, t.h, c.outline_colour, c.r, c.outline * S / 20) end
+		if config.outline then
+			draw_rect(x, y, w, h, config.outline_colour, config.r, config.outline * pixels_per_unit / 20)
+		end
 	end
-	for _, ch in ipairs(e.children) do
-		draw(ch)
+
+	for _, child in ipairs(element.children) do
+		draw_element(child)
 	end
 end
-local function shoot(name, def)
-	cv = love.image.newImageData(W, H, "rgba8")
-	buf = ffi.cast("uint8_t*", cv:getFFIPointer())
-	for i = 0, W * H - 1 do
-		buf[i * 4] = 84
-		buf[i * 4 + 1] = 70
-		buf[i * 4 + 2] = 74
-		buf[i * 4 + 3] = 255
-	end
-	local b = UIBox({
-		definition = def,
+
+local function layout(definition)
+	return UIBox({
+		definition = definition,
 		config = { align = "cm", offset = { x = 0, y = 0 }, major = G.ROOM_ATTACH, bond = "Weak" },
 	})
-	draw(b.UIRoot)
-	local panel = b.UIRoot.children[1].VT
+end
+
+local function save_png(name)
+	local file = assert(io.open(output_dir .. "/" .. name .. ".png", "wb"))
+	assert(file:write(canvas:encode("png"):getString()))
+	assert(file:close())
+end
+
+local function check_panel_bounds(name, box)
+	local panel = box.UIRoot.children[1].VT
 	print(name, ("panel %.2f x %.2f at %.2f,%.2f"):format(panel.w, panel.h, panel.x, panel.y))
-	local f = assert(io.open(OUT .. "/" .. name .. ".png", "wb"))
-	assert(f:write(cv:encode("png"):getString()))
-	assert(f:close())
-	-- Save the failing render too. Allow a pixel for rounding.
+	local tolerance = 1 / pixels_per_unit -- One pixel for rounding.
 	assert(
-		panel.x >= -1 / S
-			and panel.y >= -1 / S
-			and panel.x + panel.w <= G.TILE_W + 1 / S
-			and panel.y + panel.h <= G.TILE_H + 1 / S,
+		panel.x >= -tolerance
+			and panel.y >= -tolerance
+			and panel.x + panel.w <= G.TILE_W + tolerance
+			and panel.y + panel.h <= G.TILE_H + tolerance,
 		name .. ": panel extends outside the viewport"
 	)
-	return b
 end
-return shoot
+
+local function render(name, definition)
+	create_canvas()
+	local box = layout(definition)
+	draw_element(box.UIRoot)
+
+	-- Keep the evidence even when the layout fails validation.
+	save_png(name)
+	check_panel_bounds(name, box)
+	return box
+end
+
+return render
