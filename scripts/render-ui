@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+here=$(cd "$(dirname "$0")/ui-render" && pwd)
+export PVP_DIR="${PVP_DIR:-$(cd "$here/../.." && pwd)}"
+export MPAPI_DIR="${MPAPI_DIR:-$PVP_DIR/../BalatroMultiplayerAPI}"
+export OUT="${OUT:-$here/out}"
+export GAME="${GAME:-$HOME/Library/Application Support/Steam/steamapps/common/Balatro/Balatro.app/Contents}"
+export DUMP="${DUMP:-$HOME/Library/Application Support/Balatro/Mods/lovely/dump}"
+export SCENE="${1:-play}"
+if ! command -v timeout >/dev/null; then
+	echo "Missing timeout (GNU coreutils)." >&2
+	exit 1
+fi
+case "$SCENE" in
+	play) ;;
+	*) echo "Usage: scripts/render-ui [play]" >&2; exit 2 ;;
+esac
+if [[ ! -f "$MPAPI_DIR/api/ui_element.lua" ]]; then
+	echo "Set MPAPI_DIR to a BalatroMultiplayerAPI checkout." >&2
+	exit 1
+fi
+if [[ ! -f "$DUMP/engine/ui.lua" || ! -x "$GAME/MacOS/love" ]]; then
+	echo "Missing Lovely dump or Balatro runtime. Check DUMP and GAME." >&2
+	exit 1
+fi
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/render-ui.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+# Leave the embedded Balatro.love behind so LÖVE boots our headless harness.
+app="$tmp/L.app/Contents"
+mkdir -p "$OUT" "$tmp/home" "$app/MacOS" "$app/Resources"
+cp -R "$GAME/Frameworks" "$GAME/Info.plist" "$app/"
+cp "$GAME/MacOS/love" "$app/MacOS/"
+SDL_VIDEODRIVER=dummy CFFIXED_USER_HOME="$tmp/home" HOME="$tmp/home" \
+	timeout -k 2 60 "$app/MacOS/love" "$here"
+echo "Rendered to $OUT"
