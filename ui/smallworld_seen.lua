@@ -62,23 +62,31 @@ function add_tag(tag, ...)
 	return add_tag_ref(tag, ...)
 end
 
--- Returns the seen entries in collection order, and how many entries this run has.
+-- The cards Small World's 75% cull picks from. An upgraded voucher follows its base
+-- voucher and Cavendish follows Gros Michel, so those are listed but never counted.
+local function is_culled(key, center)
+	return not center.requires and key ~= "j_cavendish"
+end
+
+-- seen: entries to list, in collection order. count / total: how many of the cards left
+-- by the cull have been seen. slots: the most entries the row should leave room for.
 function S.pool(def)
 	local recorded = G.GAME.mp_smallworld_seen or {}
-	local seen, total = {}, 0
-	for key, center in pairs(def.set == "Tag" and G.P_TAGS or G.P_CENTERS) do
-		if def.set == "Tag" or (center.set == def.set and center.rarity == def.rarity) then
+	local is_tag = def.set == "Tag"
+	local seen, count, total, slots = {}, 0, 0, 0
+	for key, center in pairs(is_tag and G.P_TAGS or G.P_CENTERS) do
+		-- The Soul and Black Hole are hidden: the cull never touches them.
+		if is_tag or (center.set == def.set and center.rarity == def.rarity and not center.hidden) then
 			-- Decks grant vouchers without showing their cards.
-			if recorded[key] or (def.set == "Voucher" and G.GAME.used_vouchers[key]) then
-				seen[#seen + 1] = { key = key, order = center.order or 0 }
-				total = total + 1
-			elseif
-				not G.GAME.banned_keys[key]
-				and not center.hidden
-				and key ~= "j_cavendish" -- counting it would reveal that Gros Michel is in the run
-				and not MPAPI.should_exclude_from_pool(center)
-			then
-				total = total + 1
+			local is_seen = recorded[key] or (def.set == "Voucher" and G.GAME.used_vouchers[key])
+			if is_seen then seen[#seen + 1] = { key = key, order = center.order or 0 } end
+			if not G.GAME.banned_keys[key] and not MPAPI.should_exclude_from_pool(center) then
+				-- A tag's requires is a discovery, not a base version of it.
+				if is_tag or is_culled(key, center) then
+					total = total + 1
+					if is_seen then count = count + 1 end
+				end
+				if key ~= "j_cavendish" then slots = slots + 1 end
 			end
 		end
 	end
@@ -86,7 +94,7 @@ function S.pool(def)
 		if a.order ~= b.order then return a.order < b.order end
 		return a.key < b.key
 	end)
-	return seen, total
+	return { def = def, seen = seen, count = count, total = total, slots = math.max(slots, #seen) }
 end
 
 local function tag_nodes(seen)
@@ -128,22 +136,26 @@ local function text_row(text, scale, colour)
 end
 
 local function row_node(defs)
-	local pools, slots, width = {}, 0, ROW_W - #defs * LABEL_W
-	for i, def in ipairs(defs) do
-		local seen, total = S.pool(def)
-		pools[i] = { def = def, seen = seen, total = total }
-		if def.set == "Tag" then
-			pools[i].width = math.max(1, total) * (TAG_SIZE + 0.1) + 0.15
-			width = width - pools[i].width
-		else
-			slots = slots + math.max(1, total)
+	local pools, slots, width = {}, 0, ROW_W
+	for _, def in ipairs(defs) do
+		local pool = S.pool(def)
+		-- Smallerworld can ban every Legendary.
+		if pool.slots > 0 then
+			pools[#pools + 1] = pool
+			width = width - LABEL_W
+			if def.set == "Tag" then
+				pool.width = pool.slots * (TAG_SIZE + 0.1) + 0.15
+				width = width - pool.width
+			else
+				slots = slots + pool.slots
+			end
 		end
 	end
 
 	local cells = {}
 	for i, pool in ipairs(pools) do
 		-- Card pools share the row by size, so the layout holds still as cards show up.
-		local w = pool.width or width * math.max(1, pool.total) / slots
+		local w = pool.width or width * pool.slots / slots
 		cells[i] = {
 			n = G.UIT.C,
 			config = { align = "cl", r = 0.1, colour = G.C.UI.TRANSPARENT_DARK },
@@ -153,7 +165,7 @@ local function row_node(defs)
 					config = { align = "cm", minw = LABEL_W, maxw = LABEL_W },
 					nodes = {
 						text_row(localize(pool.def.label), 0.32, G.C.UI.TEXT_LIGHT),
-						text_row(#pool.seen .. "/" .. pool.total, 0.36, G.C.FILTER),
+						text_row(pool.count .. "/" .. pool.total, 0.36, G.C.FILTER),
 					},
 				},
 				{

@@ -34,17 +34,21 @@ G = {
 		j_hidden = joker(5, 1, { hidden = true }),
 		j_cavendish = joker(6, 1),
 		j_rare = joker(7, 3),
-		v_a = { set = "Voucher", order = 1 },
-		v_b = { set = "Voucher", order = 2 },
+		j_legendary = joker(8, 4),
+		c_ankh = { set = "Spectral", order = 1 },
+		c_soul = { set = "Spectral", order = 2, hidden = true },
+		v_base = { set = "Voucher", order = 1 },
+		v_upgrade = { set = "Voucher", order = 2, requires = { "v_base" } },
+		v_other = { set = "Voucher", order = 3 },
 	},
-	P_TAGS = { tag_banned = { order = 1 }, tag_replacement = { order = 2 }, tag_other = { order = 3 } },
+	P_TAGS = { tag_banned = { order = 1 }, tag_replacement = { order = 2 }, tag_other = { order = 3, requires = "j_a" } },
 }
 for _, name in ipairs({ "shop_jokers", "shop_vouchers", "shop_booster", "pack_cards", "jokers", "consumeables" }) do
 	G[name] = {}
 end
 local function reset()
 	G.GAME = {
-		banned_keys = { j_banned = true, tag_banned = true },
+		banned_keys = { j_banned = true, j_legendary = true, tag_banned = true },
 		used_vouchers = {},
 		round_resets = { blind_tags = { Small = "tag_banned" } },
 	}
@@ -54,34 +58,48 @@ dofile("ui/smallworld_seen.lua")
 local S = PVP.UI.smallworld_seen
 
 local function card(key) return { config = { center = { key = key } } } end
-local function check(name, def, keys, total)
-	local seen, got_total = S.pool(def)
+local function check(name, def, keys, counts)
+	local pool = S.pool(def)
 	local got = {}
-	for i, entry in ipairs(seen) do got[i] = entry.key end
+	for i, entry in ipairs(pool.seen) do got[i] = entry.key end
 	local text = table.concat(got, ",")
 	assert(text == keys, name .. ": saw " .. text)
-	assert(got_total == total, name .. ": total " .. got_total)
+	local got_counts = pool.count .. "/" .. pool.total
+	assert(got_counts == counts, name .. ": counted " .. got_counts)
 end
 local common = { set = "Joker", rarity = 1 }
 
-check("nothing seen, and Cavendish stays out of the total", common, "", 2)
+check("nothing seen, and Cavendish stays out of the total", common, "", "0/2")
 CardArea.emplace({}, card("j_a"))
-check("other card areas are not recorded", common, "", 2)
+check("other card areas are not recorded", common, "", "0/2")
 CardArea.emplace(G.shop_jokers, card("j_b"))
 CardArea.emplace(G.pack_cards, card("j_a"))
 CardArea.emplace(G.jokers, card("j_a"))
-check("shop and pack cards, once each, in collection order", common, "j_a,j_b", 2)
-check("other rarities are separate", { set = "Joker", rarity = 3 }, "", 1)
+check("shop and pack cards, once each, in collection order", common, "j_a,j_b", "2/2")
+check("other rarities are separate", { set = "Joker", rarity = 3 }, "", "0/1")
 CardArea.emplace(G.shop_jokers, card("j_cavendish"))
-check("Cavendish counts once it shows up", common, "j_a,j_b,j_cavendish", 3)
+check("Cavendish is listed but not counted", common, "j_a,j_b,j_cavendish", "2/2")
 
-G.GAME.used_vouchers.v_b = true
-check("vouchers granted by a deck", { set = "Voucher" }, "v_b", 2)
+local voucher = { set = "Voucher" }
+check("vouchers are counted by base voucher", voucher, "", "0/2")
+assert(S.pool(voucher).slots == 3, "the row leaves room for upgrades")
+G.GAME.used_vouchers.v_base = true
+check("vouchers granted by a deck", voucher, "v_base", "1/2")
+CardArea.emplace(G.shop_vouchers, card("v_upgrade"))
+check("upgrades are listed but not counted", voucher, "v_base,v_upgrade", "1/2")
+
+CardArea.emplace(G.pack_cards, card("c_soul"))
+check("The Soul is left out", { set = "Spectral" }, "", "0/1")
+
+local legendary = { set = "Joker", rarity = 4 }
+assert(S.pool(legendary).slots == 0, "a fully banned pool has no row")
+CardArea.emplace(G.jokers, card("j_banned"))
+check("a banned card that shows up anyway is listed, not counted", common, "j_a,j_b,j_banned,j_cavendish", "2/2")
 
 assert(create_UIBox_blind_tag("Small") == "tag ui")
-check("skip tag after Small World replaced it", { set = "Tag" }, "tag_replacement", 2)
+check("skip tag after Small World replaced it", { set = "Tag" }, "tag_replacement", "1/2")
 add_tag({ key = "tag_other" })
-check("gained tag", { set = "Tag" }, "tag_replacement,tag_other", 2)
+check("gained tag", { set = "Tag" }, "tag_replacement,tag_other", "2/2")
 
 local function tab_labels()
 	local args = { tabs = { { label = "vouchers", tab_definition_function = G.UIDEF.used_vouchers }, { label = "stake" } } }

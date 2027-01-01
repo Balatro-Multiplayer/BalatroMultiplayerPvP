@@ -1671,7 +1671,7 @@ return {
 			k_pvp_smallworld_1 = "75% of cards are",
 			k_pvp_smallworld_2 = "banned at random",
 			b_pvp_smallworld_seen = "Seen",
-			k_pvp_smallworld_seen_note = "Seen so far / total in this run",
+			k_pvp_smallworld_seen_note = "Seen / not banned in this run",
 			b_sp_with_ruleset = "Practice Mode",
 			b_practice = "Practice",
 			k_unlimited_slots = "Unlimited Slots",
