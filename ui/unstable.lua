@@ -33,7 +33,7 @@ end
 local function label(text, x, y, height, colour)
 	local font = G.FONTS[1].FONT
 	local scale = height / font:getHeight()
-	lg.setColor(colour)
+	if colour then lg.setColor(colour) end
 	lg.print(text, font, x, y, 0, scale, scale, font:getWidth(text) / 2, font:getHeight() / 2)
 end
 
@@ -84,20 +84,45 @@ local function reroll(card)
 	end
 end
 
--- Only the word falls behind. Card movement and the other client's clock stay native.
+local function spring(elapsed)
+	return math.exp(-6 * elapsed) * math.cos(20 * elapsed)
+end
+
+-- Track the elastic target every frame. Only the word samples that motion at a
+-- lower rate; its registration marks and fading impressions run on real time.
 local function pull(card, dx, dy, t, dt)
 	local distance = math.sqrt(dx * dx + dy * dy)
 	local strain = math.min(1, distance / 175)
 	local resistance = 0.6 / (1 + distance / 140)
-	local p = card.pull or { x = 0, y = 0, clock = t - dt, sampled = t - dt, frame = t }
+	local p = card.pull or { x = 0, y = 0, live_x = 0, live_y = 0, clock = t - dt, frame = t, phase = 0, trail = {} }
 	card.pull = p
-	p.released = nil
+	if p.released then
+		local scale = spring(t - p.released)
+		p.x, p.y = p.x * scale, p.y * scale
+		p.live_x, p.live_y = p.x, p.y
+		p.released, p.trail = nil, {}
+	end
 	p.clock = p.clock + dt * (1 - 0.88 * strain)
-	if strain > 0.8 and t - p.sampled < 0.1 then return end
-	local follow = 1 - math.exp(-(t - p.sampled) / (0.02 + 0.14 * strain))
-	p.x = p.x + (dx * resistance - p.x) * follow
-	p.y = p.y + (dy * resistance - p.y) * follow
-	p.sampled, p.frame = t, p.clock
+	local follow = 1 - math.exp(-dt / (0.02 + 0.12 * strain))
+	p.live_x = p.live_x + (dx * resistance - p.live_x) * follow
+	p.live_y = p.live_y + (dy * resistance - p.live_y) * follow
+
+	-- Give even a sudden yank a few frames of immediate feedback before stalling.
+	local travel = p.live_x ^ 2 + p.live_y ^ 2
+	if travel > 14 ^ 2 and distance >= 55 then
+		local fps = distance >= 165 and 2 or distance >= 105 and 6 or 15
+		p.phase = p.phase + dt * fps
+		if p.phase < 1 - 1e-8 then return end
+		p.phase = math.max(1, p.phase) % 1
+		if (p.live_x - p.x) ^ 2 + (p.live_y - p.y) ^ 2 > 4 then
+			local echo = #p.trail == 3 and table.remove(p.trail, 1) or {}
+			echo.x, echo.y, echo.time, echo.life = p.x, p.y, t, 0.2 + 2 / fps
+			table.insert(p.trail, echo)
+		end
+	else
+		p.phase = 0
+	end
+	p.x, p.y, p.frame = p.live_x, p.live_y, p.clock
 end
 
 local function place(self, dt)
@@ -225,27 +250,56 @@ local function update_aces(state, dt)
 	end
 end
 
+-- Stretch every impression about the same pivot as the word, not the shared atlas.
+local function draw_word(side, cx, cy, x, y)
+	local sx, sy = 0.75 + math.abs(x) * 0.003, 0.75 + math.abs(y) * 0.004
+	lg.draw(words[side], cx + x, cy + y, -side * y * 0.004, sx, sy, (cx - 42) / 0.75, (cy + 20) / 0.75)
+end
+
 local function pulled_word(ace, t)
 	local p = ace.pull
 	local elapsed = p.released and t - p.released or 0
-	local spring = math.exp(-6 * elapsed) * math.cos(20 * elapsed)
-	local x, y = p.x * spring, p.y * spring
+	local scale = spring(elapsed)
+	local x, y = p.x * scale, p.y * scale
 	local strain = math.min(1, math.sqrt(x * x + y * y) / 38)
 	local left = ace.side == -1
 	local cx, cy = left and 114 or 224, left and 49 or 94
-	-- The lower word can tuck behind the event strip, but not over the tagline.
-	y = math.max(23 - cy, math.min(115 - cy, y))
-	if strain > 0.55 then
-		local colour = left and blue or red
+	local colour = left and blue or red
+	-- Leave room for the corners above the event strip, even on a vertical pull.
+	local top, bottom = 23 - cy, 102 - cy
+	y = math.max(top, math.min(bottom, y))
+	local live_x = p.live_x * scale
+	local live_y = math.max(top, math.min(bottom, p.live_y * scale))
+	local travel = math.sqrt(p.live_x ^ 2 + p.live_y ^ 2)
+	local guide = math.min(1, math.max(0, (travel - 13) / 12)) * math.exp(-12 * elapsed)
+	if guide > 0 then
 		shader:send("layer", 2)
 		lg.setShader(shader)
+		lg.setColor(1, 1, 1, guide)
 		lg.draw(words[ace.side], 42, -20, 0, 0.75)
 		lg.setShader()
-		lg.setColor(colour)
+		lg.setColor(colour[1], colour[2], colour[3], guide)
 		lg.setLineWidth(0.55)
 		lg.rectangle("line", cx - 56, cy - 20, 112, 40)
-		lg.line(cx, cy, cx + x, cy + y)
-		label(left and "P1 / DO NOT MOVE" or "P2 / DO NOT MOVE", cx, cy - 25, 9, colour)
+		lg.line(cx, cy, cx + live_x, cy + live_y)
+		label(left and "P1 / DO NOT MOVE" or "P2 / DO NOT MOVE", cx, cy - 25, 9)
+	end
+
+	-- On release, reel the old frames into the rebounding word rather than
+	-- leaving a trail in mid-air. No canvases or copies of the screen.
+	local spread = math.max(0, 1 - elapsed / 0.26) ^ 2
+	if spread > 0 and #p.trail > 0 then
+		shader:send("layer", 3)
+		lg.setShader(shader)
+		for _, echo in ipairs(p.trail) do
+			local fade = 1 - (t - echo.time) / echo.life
+			if fade > 0 then
+				local ey = math.max(top, math.min(bottom, echo.y))
+				lg.setColor(colour[1], colour[2], colour[3], fade * spread)
+				draw_word(ace.side, cx, cy, x + (echo.x - x) * spread, y + (ey - y) * spread)
+			end
+		end
+		lg.setShader()
 	end
 	lg.setColor(G.C.WHITE)
 	shader:send("layer", 1)
@@ -253,10 +307,21 @@ local function pulled_word(ace, t)
 	shader:send("clock_s", math.min(t, p.frame + elapsed * 3))
 	shader:send("strain", strain * ace.side)
 	lg.setShader(shader)
-	-- Stretch around the word's own centre, not the centre of the shared atlas.
-	local sx, sy = 0.75 + math.abs(x) * 0.003, 0.75 + math.abs(y) * 0.004
-	lg.draw(words[ace.side], cx + x, cy + y, -ace.side * y * 0.004, sx, sy, (cx - 42) / 0.75, (cy + 20) / 0.75)
+	draw_word(ace.side, cx, cy, x, y)
 	lg.setShader()
+
+	-- The live corners keep tracking the card even between two frozen frames.
+	if guide > 0 then
+		lg.setColor(colour[1], colour[2], colour[3], guide)
+		lg.setLineWidth(0.9)
+		for i = -1, 1, 2 do
+			for j = -1, 1, 2 do
+				local tx = cx + live_x + i * (59 + math.abs(live_x) * 0.22)
+				local ty = cy + live_y + j * (22 + math.abs(live_y) * 0.1)
+				lg.line(tx - i * 5, ty, tx, ty, tx, ty - j * 4)
+			end
+		end
+	end
 end
 
 local function title(sprite, state)

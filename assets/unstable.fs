@@ -1,7 +1,7 @@
 // The two clients agree at the VS, but not at the edges of the title.
 extern float clock_s;
 extern float drift;
-extern float layer; // 0: title, 1: pulled word, 2: exposed placeholder
+extern float layer; // 0: title, 1: pulled word, 2: exposed placeholder, 3: afterimage
 extern Image left_word;
 extern Image right_word;
 extern vec2 detached;
@@ -18,7 +18,14 @@ vec4 effect(vec4 tint, Image image, vec2 uv, vec2 screen) {
     vec2 p = uv;
     if (layer == 2.0) {
         float tile = mod(floor(p.x*64.0) + floor(p.y*42.0), 2.0);
-        return vec4(mix(vec3(0.08), vec3(0.85,0.0,0.65), tile), Texel(image, uv).a*0.52);
+        return vec4(mix(vec3(0.08), vec3(0.85,0.0,0.65), tile), Texel(image, uv).a*0.52*tint.a);
+    }
+    if (layer == 3.0) {
+        // A thin phosphor rim survives longer than the scanlines inside it.
+        float a = Texel(image, uv).a;
+        float rim = max(0.0, a - Texel(image, uv + vec2(0.005, 0.005)).a);
+        float scan = mod(floor(p.y*216.0), 3.0);
+        return vec4(tint.rgb, tint.a * (0.7*rim + a*tint.a*(0.1 + 0.09*scan)));
     }
     float wave = p.x + 0.6*p.y + 0.08*sin(p.y*12.0 + clock_s) - clock_s*0.26;
     vec3 foil = 0.55 + 0.45*cos(6.283*(wave + vec3(0.0, 0.67, 0.33)));
